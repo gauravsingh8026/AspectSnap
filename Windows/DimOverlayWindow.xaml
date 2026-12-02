@@ -1,0 +1,24 @@
+<Window x:Class="AspectSnap.Windows.DimOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        IsHitTestVisible="False">
+    <Grid IsHitTestVisible="False">
+        <Path x:Name="DimPath"
+              Fill="#800A0C10"
+              IsHitTestVisible="False">
+            <Path.Data>
+                <GeometryGroup FillRule="EvenOdd">
+                    <RectangleGeometry x:Name="OuterScreenRect" />
+                    <RectangleGeometry x:Name="InnerHoleRect" />
+                </GeometryGroup>
+            </Path.Data>
+        </Path>
+    </Grid>
+</Window>

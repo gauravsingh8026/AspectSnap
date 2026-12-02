@@ -1,0 +1,135 @@
+<Window x:Class="AspectSnap.Windows.CaptureFrameWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="{x:Null}"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Title="AspectSnap Frame">
+    <Grid x:Name="RootGrid" Background="{x:Null}">
+        <!-- Outer visual border sits strictly outside the CaptureViewport (Margin=7, BorderThickness=3 => [7..10]) -->
+        <Border x:Name="OuterGlowBorder"
+                Margin="5"
+                BorderThickness="1"
+                BorderBrush="#44000000"
+                CornerRadius="3"
+                IsHitTestVisible="False" />
+
+        <Border x:Name="FrameBorder"
+                Margin="6"
+                BorderThickness="4"
+                BorderBrush="#3B82F6"
+                CornerRadius="2"
+                IsHitTestVisible="False" />
+
+        <!-- Interior Capture Viewport: Background={x:Null} + IsHitTestVisible=False so all clicks pass straight through! -->
+        <Border x:Name="CaptureViewport"
+                Margin="10"
+                Background="{x:Null}"
+                IsHitTestVisible="False">
+            <Grid x:Name="RuleOfThirdsGrid" IsHitTestVisible="False" Visibility="Visible">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Vertical Thirds -->
+                <Border Grid.Column="0" Grid.RowSpan="3" BorderThickness="0,0,1,0" BorderBrush="#40FFFFFF" IsHitTestVisible="False" />
+                <Border Grid.Column="1" Grid.RowSpan="3" BorderThickness="0,0,1,0" BorderBrush="#40FFFFFF" IsHitTestVisible="False" />
+
+                <!-- Horizontal Thirds -->
+                <Border Grid.Row="0" Grid.ColumnSpan="3" BorderThickness="0,0,0,1" BorderBrush="#40FFFFFF" IsHitTestVisible="False" />
+                <Border Grid.Row="1" Grid.ColumnSpan="3" BorderThickness="0,0,0,1" BorderBrush="#40FFFFFF" IsHitTestVisible="False" />
+
+                <!-- Center subtle crosshair -->
+                <Grid Grid.Row="1" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <Rectangle Width="14" Height="1.5" Fill="#55FFFFFF" IsHitTestVisible="False" />
+                    <Rectangle Width="1.5" Height="14" Fill="#55FFFFFF" IsHitTestVisible="False" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Edge Resize Strips (occupy only the 10px border rim, never inside CaptureViewport) -->
+        <Border x:Name="TopEdge"
+                Height="10"
+                VerticalAlignment="Top"
+                Margin="16,0,16,0"
+                Background="#01000000"
+                Cursor="SizeNS"
+                Tag="N"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown" />
+        <Border x:Name="BottomEdge"
+                Height="10"
+                VerticalAlignment="Bottom"
+                Margin="16,0,16,0"
+                Background="#01000000"
+                Cursor="SizeNS"
+                Tag="S"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown" />
+        <Border x:Name="LeftEdge"
+                Width="10"
+                HorizontalAlignment="Left"
+                Margin="0,16,0,16"
+                Background="#01000000"
+                Cursor="SizeWE"
+                Tag="W"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown" />
+        <Border x:Name="RightEdge"
+                Width="10"
+                HorizontalAlignment="Right"
+                Margin="0,16,0,16"
+                Background="#01000000"
+                Cursor="SizeWE"
+                Tag="E"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown" />
+
+        <!-- 4 Corner Resize Handles -->
+        <Border x:Name="TopLeftHandle"
+                Width="16" Height="16"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
+                Background="#01000000"
+                Cursor="SizeNWSE"
+                Tag="NW"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown">
+            <Border Width="10" Height="10" Margin="3" Background="#FFFFFF" BorderBrush="#3B82F6" BorderThickness="2" CornerRadius="2" />
+        </Border>
+
+        <Border x:Name="TopRightHandle"
+                Width="16" Height="16"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                Background="#01000000"
+                Cursor="SizeNESW"
+                Tag="NE"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown">
+            <Border Width="10" Height="10" Margin="3" Background="#FFFFFF" BorderBrush="#3B82F6" BorderThickness="2" CornerRadius="2" />
+        </Border>
+
+        <Border x:Name="BottomLeftHandle"
+                Width="16" Height="16"
+                HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                Background="#01000000"
+                Cursor="SizeNESW"
+                Tag="SW"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown">
+            <Border Width="10" Height="10" Margin="3" Background="#FFFFFF" BorderBrush="#3B82F6" BorderThickness="2" CornerRadius="2" />
+        </Border>
+
+        <Border x:Name="BottomRightHandle"
+                Width="16" Height="16"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="#01000000"
+                Cursor="SizeNWSE"
+                Tag="SE"
+                MouseLeftButtonDown="Handle_MouseLeftButtonDown">
+            <Border Width="10" Height="10" Margin="3" Background="#FFFFFF" BorderBrush="#3B82F6" BorderThickness="2" CornerRadius="2" />
+        </Border>
+    </Grid>
+</Window>
