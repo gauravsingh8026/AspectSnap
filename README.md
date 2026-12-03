@@ -39,9 +39,9 @@ dotnet build -c Release
 ```
 
 ### Optional: Publish a Portable Single-File `.exe`
-If you want a standalone executable you can copy to another Windows PC without installing the .NET runtime:
+If you want a single standalone executable (with native WPF DLLs bundled inside and compressed) that you can copy to another Windows PC without installing the .NET runtime:
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o .\publish
 ```
 
 ### User Data Locations
