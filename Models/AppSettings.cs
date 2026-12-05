@@ -19,6 +19,7 @@ public sealed class AppSettings
     public bool AutoSaveToFolder { get; set; } = true;
     public bool ShowRuleOfThirds { get; set; } = true;
     public bool DimOutside { get; set; }
+    public bool OpenEditorAfterCapture { get; set; }
     public string CaptureHotkey { get; set; } = "Ctrl+Alt+A";
     public string ToggleVisibilityHotkey { get; set; } = "Ctrl+Alt+H";
     public string SaveDirectory { get; set; } = GetDefaultSaveDirectory();

@@ -101,8 +101,10 @@ public partial class MainWindow : Window
         // Sync UI controls from settings
         GridToggleButton.IsChecked = _settings.ShowRuleOfThirds;
         DimToggleButton.IsChecked = _settings.DimOutside;
+        AutoAnnotateToggleButton.IsChecked = _settings.OpenEditorAfterCapture;
         CopyClipboardCheck.IsChecked = _settings.CopyToClipboard;
         AutoSaveCheck.IsChecked = _settings.AutoSaveToFolder;
+        AutoEditorCheck.IsChecked = _settings.OpenEditorAfterCapture;
         SaveFolderBox.Text = _settings.SaveDirectory;
         CustomWBox.Text = _settings.CustomWidthRatio.ToString("0.##");
         CustomHBox.Text = _settings.CustomHeightRatio.ToString("0.##");
@@ -149,11 +151,17 @@ public partial class MainWindow : Window
             {
                 Content = preset.Label,
                 Style = (Style)FindResource("PillToggleStyle"),
-                Margin = new Thickness(0, 0, 3, 0),
+                Padding = new Thickness(7, 5, 7, 5),
+                FontSize = 11.5,
+                Margin = new Thickness(0, 0, 2, 0),
                 ToolTip = preset.Description,
                 Tag = preset
             };
-            btn.Click += (_, _) => SelectPreset(preset, isCustom: false);
+            btn.Click += (_, _) =>
+            {
+                SelectPreset(preset, isCustom: false);
+                CloseAllDrawers();
+            };
             RatioButtonsPanel.Children.Add(btn);
             _presetButtons.Add((preset, btn));
         }
@@ -192,7 +200,8 @@ public partial class MainWindow : Window
         {
             btn.IsChecked = !_settings.IsCustomRatio && preset.Label == _activePreset.Label;
         }
-        CustomRatioButton.IsChecked = _settings.IsCustomRatio;
+        CustomRatioToggle.Content = _settings.IsCustomRatio ? _activePreset.Label : "Custom";
+        CustomRatioToggle.IsChecked = _settings.IsCustomRatio || CustomRatioDrawer.Visibility == Visibility.Visible;
     }
 
     private void FrameWindow_GeometryChanged()
@@ -214,7 +223,7 @@ public partial class MainWindow : Window
         if (!_frameWindow.IsLoaded) return;
 
         var rect = _frameWindow.GetPhysicalCaptureRect();
-        SizeReadoutButton.Content = $"{rect.Width} × {rect.Height} px";
+        SizeReadoutButton.Content = $"{rect.Width}×{rect.Height}";
         if (!TargetWidthBox.IsKeyboardFocusWithin)
         {
             TargetWidthBox.Text = rect.Width.ToString();
@@ -362,6 +371,12 @@ public partial class MainWindow : Window
 
             _lastCapture = result;
 
+            if (_settings.OpenEditorAfterCapture)
+            {
+                OpenAnnotationEditor(result, restoreFrameVisible: wasFrameVisible);
+                return;
+            }
+
             if (wasDimVisible) _dimWindow.Show();
             if (wasFrameVisible)
             {
@@ -478,32 +493,46 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CustomRatioButton_Click(object sender, RoutedEventArgs e)
+    private void CustomRatioToggle_Click(object sender, RoutedEventArgs e)
     {
-        SizeCustomDrawer.Visibility = SizeCustomDrawer.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        CustomRatioButton.IsChecked = _settings.IsCustomRatio || SizeCustomDrawer.Visibility == Visibility.Visible;
-        if (SizeCustomDrawer.Visibility == Visibility.Visible)
+        ToggleDrawer(CustomRatioDrawer);
+        if (CustomRatioDrawer.Visibility == Visibility.Visible)
         {
-            SettingsDrawer.Visibility = Visibility.Collapsed;
-            SettingsToggleButton.IsChecked = false;
+            CustomWBox.Focus();
+            CustomWBox.SelectAll();
         }
-        UpdateToolbarPosition();
     }
 
     private void SizeReadoutButton_Click(object sender, RoutedEventArgs e)
     {
-        SizeCustomDrawer.Visibility = SizeCustomDrawer.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        if (SizeCustomDrawer.Visibility == Visibility.Visible)
+        ToggleDrawer(SizeDrawer);
+        if (SizeDrawer.Visibility == Visibility.Visible)
         {
-            SettingsDrawer.Visibility = Visibility.Collapsed;
-            SettingsToggleButton.IsChecked = false;
             TargetWidthBox.Focus();
             TargetWidthBox.SelectAll();
         }
+    }
+
+    private void ToggleDrawer(System.Windows.Controls.Border targetDrawer)
+    {
+        bool open = targetDrawer.Visibility != Visibility.Visible;
+        CloseAllDrawers();
+        if (open)
+        {
+            targetDrawer.Visibility = Visibility.Visible;
+        }
+        CustomRatioToggle.IsChecked = _settings.IsCustomRatio || CustomRatioDrawer.Visibility == Visibility.Visible;
+        SettingsToggleButton.IsChecked = SettingsDrawer.Visibility == Visibility.Visible;
+        UpdateToolbarPosition();
+    }
+
+    private void CloseAllDrawers()
+    {
+        CustomRatioDrawer.Visibility = Visibility.Collapsed;
+        SizeDrawer.Visibility = Visibility.Collapsed;
+        SettingsDrawer.Visibility = Visibility.Collapsed;
+        CustomRatioToggle.IsChecked = _settings.IsCustomRatio;
+        SettingsToggleButton.IsChecked = false;
         UpdateToolbarPosition();
     }
 
@@ -533,6 +562,7 @@ public partial class MainWindow : Window
         _settings.CustomHeightRatio = h;
         var customPreset = new AspectRatioPreset($"{w:0.##}:{h:0.##}", w, h, "Custom Ratio");
         SelectPreset(customPreset, isCustom: true);
+        CloseAllDrawers();
     }
 
     private void ApplyTargetWidth_Click(object sender, RoutedEventArgs e) => ApplyTargetWidthFromInput();
@@ -567,6 +597,7 @@ public partial class MainWindow : Window
         {
             TargetWidthBox.Text = width.ToString();
             ApplyTargetWidthFromInput();
+            CloseAllDrawers();
         }
     }
 
@@ -601,20 +632,19 @@ public partial class MainWindow : Window
     {
         bool locked = LockToggleButton.IsChecked == true;
         _frameWindow.IsLocked = locked;
-        LockToggleButton.Content = locked ? "Unlock" : "Lock";
+        LockToggleButton.Content = locked ? "🔒" : "🔓";
+    }
+
+    private void AutoAnnotateToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        bool enabled = AutoAnnotateToggleButton.IsChecked == true;
+        _settings.OpenEditorAfterCapture = enabled;
+        AutoEditorCheck.IsChecked = enabled;
     }
 
     private void SettingsToggleButton_Click(object sender, RoutedEventArgs e)
     {
-        SettingsDrawer.Visibility = SettingsDrawer.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        if (SettingsDrawer.Visibility == Visibility.Visible)
-        {
-            SizeCustomDrawer.Visibility = Visibility.Collapsed;
-            CustomRatioButton.IsChecked = _settings.IsCustomRatio;
-        }
-        UpdateToolbarPosition();
+        ToggleDrawer(SettingsDrawer);
     }
 
     private void SettingCheck_Changed(object sender, RoutedEventArgs e)
@@ -622,6 +652,8 @@ public partial class MainWindow : Window
         if (!IsLoaded) return;
         _settings.CopyToClipboard = CopyClipboardCheck.IsChecked == true;
         _settings.AutoSaveToFolder = AutoSaveCheck.IsChecked == true;
+        _settings.OpenEditorAfterCapture = AutoEditorCheck.IsChecked == true;
+        AutoAnnotateToggleButton.IsChecked = _settings.OpenEditorAfterCapture;
     }
 
     private void HotkeyComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -691,6 +723,49 @@ public partial class MainWindow : Window
             MessageBox.Show($"Could not open folder:\n{ex.Message}", "AspectSnap",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private void AnnotateLastCapture_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastCapture is null) return;
+        OpenAnnotationEditor(_lastCapture, restoreFrameVisible: _isFrameVisible);
+    }
+
+    private void OpenAnnotationEditor(CaptureResult capture, bool restoreFrameVisible)
+    {
+        _toastTimer.Stop();
+        CaptureToast.Visibility = Visibility.Collapsed;
+
+        // Temporarily hide topmost overlay windows so they don't float over the editor.
+        _dimWindow.Hide();
+        _frameWindow.Hide();
+        Hide();
+
+        var editor = new AnnotationWindow(
+            capture.PreviewImage,
+            _settings.SaveDirectory,
+            _activePreset.Label,
+            (annotatedBitmap, savedPath) =>
+            {
+                _lastCapture = capture with
+                {
+                    PreviewImage = annotatedBitmap,
+                    SavedFilePath = savedPath ?? capture.SavedFilePath,
+                    CopiedToClipboard = true
+                };
+            });
+
+        editor.Closed += (_, _) =>
+        {
+            _frameWindow.Opacity = 1;
+            if (restoreFrameVisible)
+            {
+                SetFrameVisible(true);
+            }
+        };
+
+        editor.Show();
+        editor.Activate();
     }
 
     private void SaveAsLastCapture_Click(object sender, RoutedEventArgs e)

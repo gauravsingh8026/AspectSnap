@@ -23,6 +23,13 @@ A lightweight Windows desktop overlay utility for framing and capturing screensh
 - **Dim:** Spotlight mode that dims the screen outside the frame (click-through)
 - **Lock:** Locks frame position and makes borders click-through so you can't bump the frame
 - **Output:** Copies to clipboard and/or auto-saves PNGs to `Pictures\AspectSnap` (configurable in `⚙`)
+- **Built-in Annotation Editor (`✎`):** Toggle `✎` on the bar to auto-open after capture, or click **Annotate** on the capture toast. Includes:
+  - **Select / Move / Delete (`V`)**, **Freehand Draw (`P`)**, **Highlighter (`H`)**
+  - **Line (`L`)**, **Arrow (`A`)**, **Double Arrow (`D`)** *(hold `Shift` to snap 45°)*
+  - **Rectangle / Square (`R`)**, **Ellipse / Circle (`O`)** *(hold `Shift` for 1:1)*
+  - **Text (`T`)** with optional dark background pill
+  - **Step Counter (`N`)** (`1`, `2`, `3`...) & **Blur / Pixelate (`B`)** for redacting sensitive details
+  - Full **Undo (`Ctrl+Z`) / Redo (`Ctrl+Y`)**, color palette, stroke sizes (`S/M/L/XL`), zoom, and `Copy (Ctrl+C)` / `Save` / `Save As (Ctrl+S)`.
 
 ## Setup & Build (New Machine)
 
@@ -47,4 +54,9 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ### User Data Locations
 - **Settings:** `%AppData%\AspectSnap\settings.json`
 - **Default Captures Folder:** `%UserProfile%\Pictures\AspectSnap` (changeable in `⚙`)
+
+### Project Website (`docs/`)
+A static product landing page (with an interactive viewfinder demo) is included in `docs/`:
+- Open `docs/index.html` locally in any browser, or
+- Enable **GitHub Pages** in your repository settings (**Source: Deploy from a branch → `main` / `/docs`**).
 

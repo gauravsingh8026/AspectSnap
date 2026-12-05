@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AspectSnap — Fixed Aspect-Ratio Screen Capture for Windows</title>
+  <meta name="description" content="A lightweight, fixed aspect-ratio screenshot and annotation utility for Windows 10/11. Self-contained .NET 10 WPF, PerMonitorV2 DPI-aware, portable single-file executable." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            stoneBg: '#DFDDD7',
+            stoneElev: '#E8E6E0',
+            stoneRec: '#D4D1CA',
+            stoneLine: '#BFBCB4',
+            stoneLineStrong: '#AAA69D',
+            inkPrimary: '#15171A',
+            inkSecondary: '#4A4D55',
+            inkMuted: '#666A73',
+            appSlate: '#14171D',
+            appPanel: '#1B1F27',
+            appBorder: '#262B36',
+            cyanStone: '#0369A1',
+            cyanFrame: '#38BDF8',
+            editorBlue: '#2563EB',
+            editorGreen: '#16A34A',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Precision drafting & tactile industrial details */
+    html {
+      scroll-behavior: smooth;
+      background-color: #DFDDD7;
+      color: #15171A;
+    }
+
+    body {
+      font-family: 'IBM Plex Sans', system-ui, sans-serif;
+      background-color: #DFDDD7;
+      color: #15171A;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Subtle architectural drafting registration ticks */
+    .reg-frame {
+      position: relative;
+    }
+    .reg-frame::before,
+    .reg-frame::after {
+      content: '';
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      pointer-events: none;
+      border-color: #666A73;
+    }
+    .reg-frame::before {
+      top: -1px;
+      left: -1px;
+      border-top: 1px solid;
+      border-left: 1px solid;
+    }
+    .reg-frame::after {
+      bottom: -1px;
+      right: -1px;
+      border-bottom: 1px solid;
+      border-right: 1px solid;
+    }
+
+    /* Tactile physical keycaps */
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1;
+      padding: 0.28rem 0.48rem;
+      color: #15171A;
+      background: #E8E6E0;
+      border: 1px solid #AAA69D;
+      border-bottom-width: 2px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    /* Viewfinder & Editor dark chrome scrollbars */
+    .app-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .app-scroll::-webkit-scrollbar-track {
+      background: #14171D;
+    }
+    .app-scroll::-webkit-scrollbar-thumb {
+      background: #2E3442;
+      border-radius: 2px;
+    }
+
+    /* Viewfinder handles */
+    .vf-handle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: #FFFFFF;
+      border: 1px solid #0C4A6E;
+      z-index: 30;
+      box-sizing: border-box;
+    }
+    .vf-handle.nw { top: -5px; left: -5px; cursor: nwse-resize; }
+    .vf-handle.ne { top: -5px; right: -5px; cursor: nesw-resize; }
+    .vf-handle.sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+    .vf-handle.se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+
+    /* Capture shutter flash */
+    @keyframes shutterFlash {
+      0% { opacity: 0.75; }
+      100% { opacity: 0; }
+    }
+    .shutter-flash {
+      animation: shutterFlash 240ms ease-out forwards;
+    }
+
+    /* Prevent text selection during drag/draw */
+    .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-[#0369A1] selection:text-[#E8E6E0]">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-stoneBg/95 backdrop-blur-sm border-b border-stoneLine">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <a href="#top" class="flex items-center gap-2.5 group">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+          <rect x="3.5" y="3.5" width="17" height="17" stroke="#0369A1" stroke-width="1.75" />
+          <rect x="1.5" y="1.5" width="4" height="4" fill="#15171A" />
+          <rect x="18.5" y="1.5" width="4" height="4" fill="#15171A" />
+          <rect x="1.5" y="18.5" width="4" height="4" fill="#15171A" />
+          <rect x="18.5" y="18.5" width="4" height="4" fill="#15171A" />
+        </svg>
+        <span class="font-semibold tracking-tight text-inkPrimary text-[15px]">AspectSnap</span>
+        <span class="hidden sm:inline-block font-mono text-[11px] text-inkMuted border border-stoneLine bg-stoneElev px-1.5 py-0.5 rounded-[2px]">v1.0</span>
+      </a>
+
+      <!-- Navigation -->
+      <nav class="hidden md:flex items-center gap-6 text-[13px] font-medium text-inkSecondary" aria-label="Primary">
+        <a href="#demo" class="hover:text-inkPrimary transition-colors">Demo</a>
+        <a href="#specs" class="hover:text-inkPrimary transition-colors">Specs</a>
+        <a href="#shortcuts" class="hover:text-inkPrimary transition-colors">Shortcuts</a>
+        <a href="#build" class="hover:text-inkPrimary transition-colors">Build</a>
+      </nav>
+
+      <!-- CTA -->
+      <a href="#build" class="inline-flex items-center gap-2 bg-inkPrimary text-stoneElev hover:bg-[#262930] transition-colors text-[13px] font-medium px-3.5 py-1.5 rounded-[3px] border border-inkPrimary">
+        <span>Download .exe</span>
+        <span class="font-mono text-[11px] text-[#9CA3AF] hidden sm:inline">x64</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="top" class="flex-1">
+
+    <!-- ==================== COMPACT ARCHITECTURAL HERO ==================== -->
+    <section class="border-b border-stoneLine">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          <!-- Left: Headline & Actions -->
+          <div class="lg:col-span-7">
+            <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted mb-3 flex items-center gap-2">
+              <span>WINDOWS 10 / 11 UTILITY</span>
+              <span class="text-stoneLineStrong">/</span>
+              <span class="text-cyanStone font-medium">FIXED-RATIO VIEWFINDER &amp; EDITOR</span>
+            </div>
+
+            <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-inkPrimary leading-[1.12] max-w-xl">
+              Frame the exact aspect ratio before you capture.
+            </h1>
+
+            <p class="mt-4 text-[15px] leading-relaxed text-inkSecondary max-w-xl">
+              AspectSnap places a floating, click-through frame over your Windows desktop locked to <span class="font-mono text-[13px] text-inkPrimary">1:1</span>, <span class="font-mono text-[13px] text-inkPrimary">3:2</span>, <span class="font-mono text-[13px] text-inkPrimary">16:9</span>, or any custom ratio. Arrange your window inside the box, capture clean physical pixels, and annotate at native resolution.
+            </p>
+
+            <div class="mt-6 flex flex-wrap items-center gap-3">
+              <a href="#build" class="inline-flex items-center gap-3 bg-inkPrimary text-stoneElev hover:bg-[#262930] transition-colors px-4 py-2.5 rounded-[3px] text-[14px] font-medium border border-inkPrimary">
+                <span>Download AspectSnap v1.0</span>
+                <span class="font-mono text-[11px] text-[#A1A5AE] border-l border-[#373B44] pl-2.5">Win 10/11 x64 • Single .exe</span>
+              </a>
+              <a href="#demo" class="inline-flex items-center gap-2 bg-stoneElev hover:bg-stoneRec text-inkPrimary transition-colors px-4 py-2.5 rounded-[3px] text-[14px] font-medium border border-stoneLineStrong">
+                <span>Jump to Demo</span>
+                <span class="font-mono text-[12px] text-inkMuted">↓</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Right: Crisp Hairline Specification Table -->
+          <div class="lg:col-span-5">
+            <div class="reg-frame bg-stoneElev border border-stoneLine">
+              <div class="px-3.5 py-2 border-b border-stoneLine bg-stoneRec/60 flex items-center justify-between">
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-inkPrimary">Technical Specification</span>
+                <span class="font-mono text-[11px] text-inkMuted">REV 1.0.0</span>
+              </div>
+              <dl class="divide-y divide-stoneLine text-[13px]">
+                <div class="grid grid-cols-12 px-3.5 py-2">
+                  <dt class="col-span-5 font-mono text-[12px] text-inkMuted">Platform</dt>
+                  <dd class="col-span-7 text-inkPrimary font-medium">Windows 10 / 11 (x64)</dd>
+                </div>
+                <div class="grid grid-cols-12 px-3.5 py-2">
+                  <dt class="col-span-5 font-mono text-[12px] text-inkMuted">Runtime</dt>
+                  <dd class="col-span-7 text-inkPrimary font-medium">Self-contained .NET 10 WPF</dd>
+                </div>
+                <div class="grid grid-cols-12 px-3.5 py-2">
+                  <dt class="col-span-5 font-mono text-[12px] text-inkMuted">DPI Scaling</dt>
+                  <dd class="col-span-7 font-mono text-[12px] text-inkPrimary">PerMonitorV2 physical px</dd>
+                </div>
+                <div class="grid grid-cols-12 px-3.5 py-2">
+                  <dt class="col-span-5 font-mono text-[12px] text-inkMuted">Capture Output</dt>
+                  <dd class="col-span-7 text-inkPrimary font-medium">PNG + System Clipboard</dd>
+                </div>
+                <div class="grid grid-cols-12 px-3.5 py-2">
+                  <dt class="col-span-5 font-mono text-[12px] text-inkMuted">Storage</dt>
+                  <dd class="col-span-7 font-mono text-[12px] text-inkPrimary truncate">Pictures\AspectSnap</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LIVE WORKING IN-BROWSER DEMO ==================== -->
+    <section id="demo" class="border-b border-stoneLine bg-stoneRec/40">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+        <!-- Section Header + Mode Bar -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-4">
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted mb-1">Interactive Workstation</div>
+            <h2 class="text-xl font-semibold tracking-tight text-inkPrimary">Live Browser Demo — Frame, Capture &amp; Annotate</h2>
+          </div>
+
+          <!-- Mode Switcher & Scene Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Mode Tabs -->
+            <div class="inline-flex border border-stoneLineStrong bg-stoneElev rounded-[3px] p-0.5" role="tablist" aria-label="Demo Mode">
+              <button type="button" id="tabViewfinder" role="tab" aria-selected="true"
+                class="px-3 py-1.5 text-[12px] font-mono font-medium rounded-[2px] bg-inkPrimary text-stoneElev transition-colors">
+                01. Viewfinder Capture
+              </button>
+              <button type="button" id="tabEditor" role="tab" aria-selected="false"
+                class="px-3 py-1.5 text-[12px] font-mono font-medium rounded-[2px] text-inkSecondary hover:text-inkPrimary transition-colors">
+                02. Annotation Editor
+              </button>
+            </div>
+
+            <!-- Scene Selector (visible in Viewfinder mode) -->
+            <div id="sceneControls" class="inline-flex items-center gap-1 border border-stoneLineStrong bg-stoneElev rounded-[3px] p-0.5">
+              <button type="button" data-scene="webapp" class="scene-btn px-2.5 py-1.5 text-[12px] font-medium rounded-[2px] bg-stoneRec text-inkPrimary">Web App UI</button>
+              <button type="button" data-scene="code" class="scene-btn px-2.5 py-1.5 text-[12px] font-medium rounded-[2px] text-inkSecondary hover:text-inkPrimary">Code Editor</button>
+              <button type="button" data-scene="analytics" class="scene-btn px-2.5 py-1.5 text-[12px] font-medium rounded-[2px] text-inkSecondary hover:text-inkPrimary">Analytics Spec</button>
+              <label for="uploadSceneInput" class="cursor-pointer px-2.5 py-1.5 text-[12px] font-mono font-medium rounded-[2px] text-cyanStone hover:bg-stoneRec transition-colors border-l border-stoneLine">
+                + Upload Image
+              </label>
+              <input type="file" id="uploadSceneInput" accept="image/*" class="hidden" />
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== WORKSTATION FRAME ==================== -->
+        <div class="border border-[#262B36] bg-appSlate rounded-[4px] overflow-hidden shadow-sm">
+
+          <!-- ========== MODE 1: VIEWFINDER CAPTURE STAGE ========== -->
+          <div id="viewfinderMode" class="relative w-full h-[500px] sm:h-[560px] bg-[#0B0E14] overflow-hidden no-select outline-none" tabindex="0" aria-label="AspectSnap Viewfinder Stage. Use arrow keys to nudge frame.">
+            <!-- Backing Desktop Canvas (renders scenes or uploaded image) -->
+            <canvas id="desktopCanvas" class="block w-full h-full"></canvas>
+
+            <!-- 4-Sided Dim Outside Spotlight Mask -->
+            <div id="dimMask" class="pointer-events-none absolute inset-0 z-10 hidden">
+              <div id="dimTop" class="absolute bg-black/65"></div>
+              <div id="dimBottom" class="absolute bg-black/65"></div>
+              <div id="dimLeft" class="absolute bg-black/65"></div>
+              <div id="dimRight" class="absolute bg-black/65"></div>
+            </div>
+
+            <!-- Shutter Flash Overlay -->
+            <div id="shutterFlash" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-40"></div>
+
+            <!-- Floating AspectSnap Toolbar (Positioned above viewfinder) -->
+            <div id="vfToolbarWrap" class="absolute z-30 max-w-[calc(100%-16px)]">
+              <div class="flex items-center gap-1 bg-[#181C24]/95 border border-[#2F3646] rounded-[6px] px-1.5 py-1 shadow-lg overflow-x-auto app-scroll">
+                <!-- Drag Grip -->
+                <button type="button" id="vfGrip" title="Drag to move viewfinder"
+                  class="cursor-grab active:cursor-grabbing px-1.5 py-1 text-[#8B94A6] hover:text-white text-[13px] leading-none rounded-[3px] hover:bg-[#262C3A] shrink-0">
+                  ⠿
+                </button>
+
+                <!-- Aspect Ratio Buttons -->
+                <div class="flex items-center gap-0.5 shrink-0" id="ratioButtons">
+                  <button type="button" data-w="1" data-h="1" data-label="1:1" class="vf-ratio-btn px-2 py-1 text-[11px] font-mono font-medium rounded-[4px] text-[#CBD5E1] hover:bg-[#262C3A]">1:1</button>
+                  <button type="button" data-w="4" data-h="5" data-label="4:5" class="vf-ratio-btn px-2 py-1 text-[11px] font-mono font-medium rounded-[4px] text-[#CBD5E1] hover:bg-[#262C3A]">4:5</button>
+                  <button type="button" data-w="4" data-h="3" data-label="4:3" class="vf-ratio-btn px-2 py-1 text-[11px] font-mono font-medium rounded-[4px] text-[#CBD5E1] hover:bg-[#262C3A]">4:3</button>
+                  <button type="button" data-w="3" data-h="2" data-label="3:2" class="vf-ratio-btn px-2 py-1 text-[11px] font-mono font-semibold rounded-[4px] bg-cyanFrame text-[#0B1220]">3:2</button>
+                  <button type="button" data-w="16" data-h="9" data-label="16:9" class="vf-ratio-btn px-2 py-1 text-[11px] font-mono font-medium rounded-[4px] text-[#CBD5E1] hover:bg-[#262C3A]">16:9</button>
+                  <button type="button" data-w="9" data-h="16" data-label="9:16" class="vf-ratio-btn px-2 py-1 text-[11px] font-mono font-medium rounded-[4px] text-[#CBD5E1] hover:bg-[#262C3A]">9:16</button>
+                  <button type="button" data-w="21" data-h="9" data-label="21:9" class="vf-ratio-btn px-2 py-1 text-[11px] font-mono font-medium rounded-[4px] text-[#CBD5E1] hover:bg-[#262C3A]">21:9</button>
+                </div>
+
+                <!-- Custom Ratio Trigger -->
+                <button type="button" id="customRatioBtn" class="px-2 py-1 text-[11px] font-sans font-medium rounded-[4px] text-[#CBD5E1] bg-[#232936] hover:bg-[#2D3545] shrink-0">
+                  Custom
+                </button>
+
+                <!-- Swap Orientation -->
+                <button type="button" id="swapRatioBtn" title="Swap width and height"
+                  class="px-2 py-1 text-[12px] font-mono rounded-[4px] text-[#CBD5E1] bg-[#232936] hover:bg-[#2D3545] shrink-0">
+                  ⇄
+                </button>
+
+                <!-- Live Pixel Readout -->
+                <span id="vfDimReadout" class="px-2 py-1 text-[11px] font-mono text-[#E2E8F0] bg-[#101319] border border-[#2A303E] rounded-[4px] shrink-0">
+                  600×400
+                </span>
+
+                <span class="w-px h-4 bg-[#2F3646] mx-0.5 shrink-0"></span>
+
+                <!-- Rule of Thirds Grid -->
+                <button type="button" id="toggleGridBtn" title="Toggle rule-of-thirds grid"
+                  class="px-2 py-1 text-[12px] font-mono rounded-[4px] bg-[#2B3445] text-cyanFrame border border-cyanFrame/40 shrink-0">
+                  #
+                </button>
+
+                <!-- Dim Outside Spotlight -->
+                <button type="button" id="toggleDimBtn" title="Dim area outside viewfinder"
+                  class="px-2 py-1 text-[12px] rounded-[4px] text-[#CBD5E1] bg-[#232936] hover:bg-[#2D3545] shrink-0">
+                  ◐
+                </button>
+
+                <!-- Lock Frame -->
+                <button type="button" id="toggleLockBtn" title="Lock frame position & size"
+                  class="px-2 py-1 text-[12px] rounded-[4px] text-[#CBD5E1] bg-[#232936] hover:bg-[#2D3545] shrink-0">
+                  🔓
+                </button>
+
+                <!-- Auto-Open Editor -->
+                <button type="button" id="toggleAutoEditBtn" title="Auto-open Annotation Editor on capture"
+                  class="px-2 py-1 text-[12px] rounded-[4px] bg-[#2B3445] text-cyanFrame border border-cyanFrame/40 shrink-0">
+                  ✎
+                </button>
+
+                <!-- Capture Button -->
+                <button type="button" id="captureBtn"
+                  class="ml-0.5 px-3 py-1 text-[12px] font-semibold rounded-[4px] bg-cyanFrame hover:bg-[#7DD3FC] text-[#08121E] transition-colors flex items-center gap-1.5 shrink-0">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                    <circle cx="12" cy="13" r="4"/>
+                  </svg>
+                  <span>Capture</span>
+                </button>
+              </div>
+
+              <!-- Inline Custom W:H Popover -->
+              <div id="customRatioPopover" class="hidden mt-1.5 bg-[#181C24] border border-[#343C4E] rounded-[5px] p-2 shadow-xl inline-flex items-center gap-1.5 text-[12px] text-[#E2E8F0]">
+                <span class="font-mono text-[11px] text-[#94A3B8]">W:H</span>
+                <input type="number" id="customW" min="1" max="99" value="5" class="w-12 bg-[#0F1218] border border-[#2F3646] rounded-[3px] px-1.5 py-0.5 font-mono text-center text-white focus:outline-none focus:border-cyanFrame" />
+                <span class="font-mono text-[#94A3B8]">:</span>
+                <input type="number" id="customH" min="1" max="99" value="4" class="w-12 bg-[#0F1218] border border-[#2F3646] rounded-[3px] px-1.5 py-0.5 font-mono text-center text-white focus:outline-none focus:border-cyanFrame" />
+                <button type="button" id="applyCustomRatio" class="px-2 py-0.5 bg-cyanFrame text-[#08121E] font-semibold rounded-[3px] text-[11px]">Apply</button>
+              </div>
+            </div>
+
+            <!-- Viewfinder Cyan Box -->
+            <div id="vfBox" class="absolute z-20 border-2 border-cyanFrame cursor-move" style="box-sizing: border-box;">
+              <!-- Rule of Thirds Grid -->
+              <div id="vfGrid" class="pointer-events-none absolute inset-0">
+                <div class="absolute left-1/3 top-0 bottom-0 w-px bg-cyanFrame/35"></div>
+                <div class="absolute left-2/3 top-0 bottom-0 w-px bg-cyanFrame/35"></div>
+                <div class="absolute top-1/3 left-0 right-0 h-px bg-cyanFrame/35"></div>
+                <div class="absolute top-2/3 left-0 right-0 h-px bg-cyanFrame/35"></div>
+              </div>
+              <!-- 4 Corner Handles -->
+              <div class="vf-handle nw" data-handle="nw" title="Resize (aspect locked)"></div>
+              <div class="vf-handle ne" data-handle="ne" title="Resize (aspect locked)"></div>
+              <div class="vf-handle sw" data-handle="sw" title="Resize (aspect locked)"></div>
+              <div class="vf-handle se" data-handle="se" title="Resize (aspect locked)"></div>
+            </div>
+
+            <!-- Capture Toast (Shown when Auto-Edit is OFF) -->
+            <div id="captureToast" class="hidden absolute bottom-3 right-3 z-40 bg-[#181C24] border border-[#343C4E] rounded-[5px] p-2.5 shadow-2xl flex items-center gap-3 max-w-sm">
+              <img id="toastThumb" alt="Captured preview" class="w-16 h-11 object-cover rounded-[2px] border border-[#2F3646] bg-[#0B0E14]" />
+              <div class="min-w-0 flex-1">
+                <div id="toastTitle" class="font-mono text-[12px] font-semibold text-white truncate">600 × 400 px (3:2)</div>
+                <div class="text-[11px] text-[#94A3B8]">Captured clean frame</div>
+                <div class="mt-1.5 flex items-center gap-1.5">
+                  <button type="button" id="toastAnnotateBtn" class="px-2 py-0.5 text-[11px] font-medium bg-editorBlue hover:bg-blue-600 text-white rounded-[3px]">✎ Annotate</button>
+                  <button type="button" id="toastDownloadBtn" class="px-2 py-0.5 text-[11px] font-medium bg-[#262C3A] hover:bg-[#333B4D] text-[#E2E8F0] rounded-[3px]">Download PNG</button>
+                </div>
+              </div>
+              <button type="button" id="toastCloseBtn" class="self-start text-[#8B94A6] hover:text-white text-[13px] px-1">✕</button>
+            </div>
+
+            <!-- Subtle Bottom Hint Bar inside Stage -->
+            <div class="pointer-events-none absolute bottom-2 left-3 z-10 font-mono text-[11px] text-[#94A3B8]/80 bg-[#0B0E14]/75 px-2 py-0.5 rounded-[2px] border border-[#262B36]/80">
+              Drag border or ⠿ to move • Drag white corners to resize • Arrow keys nudge 1px (Shift+Arrow 10px)
+            </div>
+          </div>
+
+          <!-- ========== MODE 2: ANNOTATION EDITOR ========== -->
+          <div id="editorMode" class="hidden flex-col w-full h-[540px] sm:h-[580px] bg-[#0F1218] text-[#E2E8F0] no-select">
+            <!-- Window Titlebar (Authentic AspectSnap Editor Chrome) -->
+            <div class="h-8 bg-[#181C24] border-b border-[#262B36] px-3 flex items-center justify-between text-[12px]">
+              <div class="flex items-center gap-2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <rect x="3" y="3" width="18" height="18" stroke="#38BDF8" stroke-width="2" />
+                  <rect x="1.5" y="1.5" width="4" height="4" fill="#FFFFFF" />
+                  <rect x="18.5" y="18.5" width="4" height="4" fill="#FFFFFF" />
+                </svg>
+                <span class="font-medium text-[#E2E8F0]">AspectSnap Editor</span>
+              </div>
+              <button type="button" id="backToViewfinderBtn" class="font-mono text-[11px] text-cyanFrame hover:text-[#7DD3FC] flex items-center gap-1 px-2 py-0.5 rounded-[3px] hover:bg-[#232936]">
+                <span>← Back to Viewfinder</span>
+              </button>
+            </div>
+
+            <!-- Row 1: Primary Tools & Actions -->
+            <div class="bg-[#151922] border-b border-[#262B36] px-2.5 py-1.5 flex items-center justify-between gap-2 overflow-x-auto app-scroll">
+              <!-- Drawing Tools -->
+              <div class="flex items-center gap-1 shrink-0" id="editorTools">
+                <button type="button" data-tool="select" title="Select & Move (V)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">↖ Select</button>
+                <button type="button" data-tool="draw" title="Freehand Draw (P)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">✏ Draw</button>
+                <button type="button" data-tool="highlight" title="Highlighter (H)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">🖍 Highlight</button>
+                <button type="button" data-tool="line" title="Line (L)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">╱ Line</button>
+                <button type="button" data-tool="arrow" title="Arrow (A)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-editorBlue text-white font-medium">↗ Arrow</button>
+                <button type="button" data-tool="darrow" title="Double Arrow (D)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">↔ 2-Arrow</button>
+                <button type="button" data-tool="box" title="Rectangle Box (R)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">▢ Box</button>
+                <button type="button" data-tool="circle" title="Circle / Ellipse (O)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">◯ Circle</button>
+                <button type="button" data-tool="text" title="Text Label (T)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">T Text</button>
+                <button type="button" data-tool="step" title="Step Badge (N)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">① Step</button>
+                <button type="button" data-tool="blur" title="Pixelate / Blur Redact (B)" class="ed-tool-btn px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">▦ Blur</button>
+              </div>
+
+              <!-- History & Export Actions -->
+              <div class="flex items-center gap-1 shrink-0 border-l border-[#262B36] pl-2">
+                <button type="button" id="edUndoBtn" title="Undo (Ctrl+Z)" class="px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1] disabled:opacity-40">↶ Undo</button>
+                <button type="button" id="edRedoBtn" title="Redo (Ctrl+Y)" class="px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1] disabled:opacity-40">↷ Redo</button>
+                <button type="button" id="edDeleteBtn" title="Delete selected (Del)" class="px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1] disabled:opacity-40">🗑</button>
+                <button type="button" id="edClearBtn" title="Clear all annotations" class="px-2 py-1 text-[12px] rounded-[4px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">Clear</button>
+                <button type="button" id="edCopyBtn" title="Copy PNG to Clipboard (Ctrl+C)" class="px-2.5 py-1 text-[12px] font-medium rounded-[4px] bg-editorBlue hover:bg-blue-600 text-white">Copy</button>
+                <button type="button" id="edSaveBtn" title="Save Annotated PNG (Ctrl+S)" class="px-2.5 py-1 text-[12px] font-medium rounded-[4px] bg-editorGreen hover:bg-green-700 text-white">Save PNG</button>
+              </div>
+            </div>
+
+            <!-- Row 2: Color, Size, Options & Zoom -->
+            <div class="bg-[#12161E] border-b border-[#262B36] px-3 py-1.5 flex items-center justify-between gap-3 overflow-x-auto app-scroll text-[12px]">
+              <div class="flex items-center gap-3 shrink-0">
+                <!-- 8 Exact Color Swatches -->
+                <div class="flex items-center gap-1.5" id="edColorSwatches">
+                  <span class="text-[#8B94A6] text-[11px] font-mono">Color:</span>
+                  <button type="button" data-color="#EF4444" class="ed-swatch w-4 h-4 rounded-full bg-[#EF4444] ring-2 ring-white ring-offset-1 ring-offset-[#12161E]" title="Red"></button>
+                  <button type="button" data-color="#F97316" class="ed-swatch w-4 h-4 rounded-full bg-[#F97316]" title="Orange"></button>
+                  <button type="button" data-color="#EAB308" class="ed-swatch w-4 h-4 rounded-full bg-[#EAB308]" title="Yellow"></button>
+                  <button type="button" data-color="#22C55E" class="ed-swatch w-4 h-4 rounded-full bg-[#22C55E]" title="Green"></button>
+                  <button type="button" data-color="#3B82F6" class="ed-swatch w-4 h-4 rounded-full bg-[#3B82F6]" title="Blue"></button>
+                  <button type="button" data-color="#A855F7" class="ed-swatch w-4 h-4 rounded-full bg-[#A855F7]" title="Purple"></button>
+                  <button type="button" data-color="#FFFFFF" class="ed-swatch w-4 h-4 rounded-full bg-[#FFFFFF]" title="White"></button>
+                  <button type="button" data-color="#111827" class="ed-swatch w-4 h-4 rounded-full bg-[#111827] border border-[#4B5563]" title="Charcoal"></button>
+                </div>
+
+                <!-- Sizes -->
+                <div class="flex items-center gap-1 border-l border-[#262B36] pl-3" id="edSizeButtons">
+                  <span class="text-[#8B94A6] text-[11px] font-mono mr-0.5">Size:</span>
+                  <button type="button" data-size="S" class="ed-size-btn px-1.5 py-0.5 text-[11px] font-mono rounded-[3px] bg-[#1E2430] text-[#CBD5E1]">S</button>
+                  <button type="button" data-size="M" class="ed-size-btn px-1.5 py-0.5 text-[11px] font-mono rounded-[3px] bg-editorBlue text-white font-semibold">M</button>
+                  <button type="button" data-size="L" class="ed-size-btn px-1.5 py-0.5 text-[11px] font-mono rounded-[3px] bg-[#1E2430] text-[#CBD5E1]">L</button>
+                  <button type="button" data-size="XL" class="ed-size-btn px-1.5 py-0.5 text-[11px] font-mono rounded-[3px] bg-[#1E2430] text-[#CBD5E1]">XL</button>
+                </div>
+
+                <!-- Text BG & Reset Step -->
+                <div class="flex items-center gap-1.5 border-l border-[#262B36] pl-3">
+                  <button type="button" id="edTextBgBtn" class="px-2 py-0.5 text-[11px] font-medium rounded-[3px] bg-editorBlue text-white">Text BG</button>
+                  <button type="button" id="edResetStepBtn" class="px-2 py-0.5 text-[11px] font-medium rounded-[3px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">Reset ①</button>
+                </div>
+              </div>
+
+              <!-- Zoom Controls -->
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" id="edZoomOut" class="px-2 py-0.5 font-mono rounded-[3px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">-</button>
+                <span id="edZoomLabel" class="font-mono text-[11px] text-[#94A3B8] w-11 text-center">100%</span>
+                <button type="button" id="edZoomIn" class="px-2 py-0.5 font-mono rounded-[3px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">+</button>
+                <button type="button" id="edZoomFit" class="px-2 py-0.5 text-[11px] font-mono rounded-[3px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">Fit</button>
+                <button type="button" id="edZoom100" class="px-2 py-0.5 text-[11px] font-mono rounded-[3px] bg-[#1E2430] hover:bg-[#293142] text-[#CBD5E1]">100%</button>
+              </div>
+            </div>
+
+            <!-- Editor Canvas Viewport -->
+            <div id="editorViewport" class="relative flex-1 bg-[#0B0E14] overflow-auto flex items-center justify-center p-4 app-scroll">
+              <div id="editorCanvasContainer" class="relative inline-block shadow-2xl border border-[#262B36]">
+                <canvas id="editorCanvas" class="block cursor-crosshair"></canvas>
+                <!-- Inline Floating Text Input -->
+                <input type="text" id="inlineTextInput" placeholder="Type label, press Enter..."
+                  class="hidden absolute z-30 bg-[#0F172A] text-white border border-cyanFrame rounded-[3px] px-2 py-0.5 text-[14px] font-sans focus:outline-none min-w-[140px]" />
+              </div>
+              <!-- Editor Status Toast (for Copy / Save feedback) -->
+              <div id="editorFeedbackToast" class="hidden absolute bottom-3 right-3 z-30 bg-[#181C24] border border-cyanFrame/50 text-[#E2E8F0] font-mono text-[11px] px-3 py-1.5 rounded-[4px] shadow-lg"></div>
+            </div>
+
+            <!-- Editor Bottom Status Bar -->
+            <div class="h-7 bg-[#151922] border-t border-[#262B36] px-3 flex items-center justify-between font-mono text-[11px] text-[#8B94A6]">
+              <span id="edStatusHint">Arrow: Drag to point (hold Shift to snap 45°)</span>
+              <span id="edStatusDims">600 × 400 px (3:2)</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CAPABILITIES GRID (01 - 06) ==================== -->
+    <section id="specs" class="border-b border-stoneLine">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <div class="mb-6">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted mb-1">Core Architecture</div>
+          <h2 class="text-xl font-semibold tracking-tight text-inkPrimary">Engineered for exact framing and zero UI leakage</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-stoneLine bg-stoneElev">
+          <!-- 01 -->
+          <article class="p-5 border-r border-b border-stoneLine">
+            <div class="font-mono text-[11px] text-cyanStone font-semibold mb-2">01</div>
+            <h3 class="text-[15px] font-semibold text-inkPrimary mb-1.5">Click-Through Interior</h3>
+            <p class="text-[13.5px] leading-relaxed text-inkSecondary">
+              The viewfinder interior passes all mouse events straight through to underlying windows. Scroll, click, and resize your target app without shifting the capture frame.
+            </p>
+          </article>
+
+          <!-- 02 -->
+          <article class="p-5 border-r border-b border-stoneLine">
+            <div class="font-mono text-[11px] text-cyanStone font-semibold mb-2">02</div>
+            <h3 class="text-[15px] font-semibold text-inkPrimary mb-1.5">Locked Aspect Ratios &amp; Custom W:H</h3>
+            <p class="text-[13.5px] leading-relaxed text-inkSecondary">
+              Switch between <span class="font-mono text-[12px] text-inkPrimary">1:1</span>, <span class="font-mono text-[12px] text-inkPrimary">4:5</span>, <span class="font-mono text-[12px] text-inkPrimary">4:3</span>, <span class="font-mono text-[12px] text-inkPrimary">3:2</span>, <span class="font-mono text-[12px] text-inkPrimary">16:9</span>, <span class="font-mono text-[12px] text-inkPrimary">9:16</span>, <span class="font-mono text-[12px] text-inkPrimary">21:9</span>, or enter any custom ratio. Swap landscape and portrait with one click.
+            </p>
+          </article>
+
+          <!-- 03 -->
+          <article class="p-5 border-r border-b border-stoneLine">
+            <div class="font-mono text-[11px] text-cyanStone font-semibold mb-2">03</div>
+            <h3 class="text-[15px] font-semibold text-inkPrimary mb-1.5">PerMonitorV2 Physical Pixel Accuracy</h3>
+            <p class="text-[13.5px] leading-relaxed text-inkSecondary">
+              Native Windows DPI awareness maps logical coordinates to physical display pixels, ensuring <span class="font-mono text-[12px] text-inkPrimary">1920×1080</span> or <span class="font-mono text-[12px] text-inkPrimary">1080×1080</span> outputs exact dimensions on 125%–200% scaled monitors.
+            </p>
+          </article>
+
+          <!-- 04 -->
+          <article class="p-5 border-r border-b border-stoneLine">
+            <div class="font-mono text-[11px] text-cyanStone font-semibold mb-2">04</div>
+            <h3 class="text-[15px] font-semibold text-inkPrimary mb-1.5">Rule-of-Thirds, Spotlight Dim &amp; Lock</h3>
+            <p class="text-[13.5px] leading-relaxed text-inkSecondary">
+              Enable the composition grid for alignment, dim the surrounding desktop to isolate your subject, or lock the border completely click-through while preparing a shot.
+            </p>
+          </article>
+
+          <!-- 05 -->
+          <article class="p-5 border-r border-b border-stoneLine">
+            <div class="font-mono text-[11px] text-cyanStone font-semibold mb-2">05</div>
+            <h3 class="text-[15px] font-semibold text-inkPrimary mb-1.5">Zero-Chrome Auto-Hide Capture</h3>
+            <p class="text-[13.5px] leading-relaxed text-inkSecondary">
+              The cyan border, corner handles, grid overlay, and floating toolbar automatically hide during the capture frame so zero utility chrome appears in your PNG or clipboard.
+            </p>
+          </article>
+
+          <!-- 06 -->
+          <article class="p-5 border-r border-b border-stoneLine">
+            <div class="font-mono text-[11px] text-cyanStone font-semibold mb-2">06</div>
+            <h3 class="text-[15px] font-semibold text-inkPrimary mb-1.5">Single-Instance &amp; System Tray</h3>
+            <p class="text-[13.5px] leading-relaxed text-inkSecondary">
+              Closing the viewfinder tucks AspectSnap into the Windows notification tray. Re-launching <span class="font-mono text-[12px] text-inkPrimary">AspectSnap.exe</span> or pressing the global hotkey wakes the active instance immediately.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== KEYBOARD SHORTCUTS LEDGER ==================== -->
+    <section id="shortcuts" class="border-b border-stoneLine bg-stoneRec/35">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <div class="mb-6">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted mb-1">Keybindings</div>
+          <h2 class="text-xl font-semibold tracking-tight text-inkPrimary">Keyboard Shortcuts Ledger</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Left Column: Viewfinder & Capture -->
+          <div class="bg-stoneElev border border-stoneLine">
+            <div class="px-4 py-2.5 border-b border-stoneLine bg-stoneRec/60 font-mono text-[11px] font-semibold uppercase tracking-wider text-inkPrimary">
+              Viewfinder &amp; Capture
+            </div>
+            <div class="divide-y divide-stoneLine text-[13px]">
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Capture inside frame</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">Ctrl</kbd><span class="text-inkMuted text-[11px]">+</span><kbd class="keycap">Alt</kbd><span class="text-inkMuted text-[11px]">+</span><kbd class="keycap">A</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Show / hide viewfinder</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">Ctrl</kbd><span class="text-inkMuted text-[11px]">+</span><kbd class="keycap">Alt</kbd><span class="text-inkMuted text-[11px]">+</span><kbd class="keycap">H</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Move frame from any edge</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">Shift</kbd><span class="text-inkMuted text-[11px]">+</span><kbd class="keycap">Drag</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Nudge position 1px / 10px</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">Arrows</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">Shift+Arrows</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Minimize to system tray</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">✕</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">Alt+F4</kbd></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Annotation Editor -->
+          <div class="bg-stoneElev border border-stoneLine">
+            <div class="px-4 py-2.5 border-b border-stoneLine bg-stoneRec/60 font-mono text-[11px] font-semibold uppercase tracking-wider text-inkPrimary">
+              Annotation Editor
+            </div>
+            <div class="divide-y divide-stoneLine text-[13px]">
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Arrow / 2-Arrow / Line</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">A</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">D</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">L</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Box / Circle</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">R</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">O</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Freehand Draw / Highlighter</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">P</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">H</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Text / Step Badge / Blur</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">T</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">N</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">B</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Select &amp; Move</span>
+                <kbd class="keycap">V</kbd>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Undo / Redo</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">Ctrl+Z</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">Ctrl+Y</kbd></div>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between gap-4">
+                <span class="text-inkSecondary">Copy PNG / Save PNG</span>
+                <div class="flex items-center gap-1"><kbd class="keycap">Ctrl+C</kbd><span class="text-inkMuted text-[11px]">/</span><kbd class="keycap">Ctrl+S</kbd></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DOWNLOAD & BUILD FROM SOURCE ==================== -->
+    <section id="build" class="border-b border-stoneLine">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <!-- Left: Standalone Binary -->
+          <div class="lg:col-span-5 reg-frame bg-stoneElev border border-stoneLine p-6 flex flex-col justify-between">
+            <div>
+              <div class="font-mono text-[11px] uppercase tracking-wider text-inkMuted mb-2">Release Binary</div>
+              <h2 class="text-xl font-semibold tracking-tight text-inkPrimary">Standalone Windows Executable</h2>
+              <p class="mt-2 text-[13.5px] leading-relaxed text-inkSecondary">
+                Single self-contained <span class="font-mono text-[12px] text-inkPrimary">.exe</span> — no installer, no background updater, and no separate .NET runtime required.
+              </p>
+
+              <div class="mt-5 pt-4 border-t border-stoneLine space-y-2 font-mono text-[12px] text-inkSecondary">
+                <div class="flex justify-between"><span>Version</span><span class="text-inkPrimary">v1.0.0 (MIT License)</span></div>
+                <div class="flex justify-between"><span>Captures</span><span class="text-inkPrimary">Pictures\AspectSnap</span></div>
+                <div class="flex justify-between"><span>Config</span><span class="text-inkPrimary">%AppData%\AspectSnap</span></div>
+              </div>
+            </div>
+
+            <div class="mt-6">
+              <a href="#build" id="downloadBinaryBtn" class="w-full inline-flex items-center justify-center gap-2 bg-inkPrimary hover:bg-[#262930] text-stoneElev transition-colors py-2.5 px-4 rounded-[3px] text-[14px] font-medium">
+                <span>Download AspectSnap.exe</span>
+                <span class="font-mono text-[11px] text-[#9CA3AF]">(Win x64)</span>
+              </a>
+              <p id="downloadNote" class="mt-2 font-mono text-[11px] text-inkMuted text-center">SHA-256 verified release • Windows 10/11</p>
+            </div>
+          </div>
+
+          <!-- Right: Dark Terminal Build Snippet -->
+          <div class="lg:col-span-7 bg-appSlate border border-[#262B36] rounded-[4px] flex flex-col overflow-hidden">
+            <div class="px-4 py-2.5 bg-[#181C24] border-b border-[#262B36] flex items-center justify-between gap-2">
+              <span class="font-mono text-[11px] text-[#94A3B8]">Build or Publish from Source (.NET 10 SDK)</span>
+              <button type="button" id="copyBuildBtn" class="font-mono text-[11px] px-2.5 py-1 rounded-[3px] bg-[#232936] hover:bg-[#2F3748] text-[#E2E8F0] border border-[#343C4E] transition-colors">
+                Copy
+              </button>
+            </div>
+            <pre class="p-4 sm:p-5 font-mono text-[12px] sm:text-[12.5px] leading-relaxed text-[#CBD5E1] overflow-x-auto app-scroll flex-1"><code id="buildCode">dotnet build -c Release
+.\bin\Release\net10.0-windows\AspectSnap.exe
+
+# Standalone single-file executable:
+dotnet publish -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:EnableCompressionInSingleFile=true -o .\publish</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="bg-stoneBg">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[12px] text-inkSecondary">
+      <span><strong class="font-semibold text-inkPrimary">AspectSnap</strong> — Built with .NET 10 WPF &amp; PerMonitorV2 DPI Awareness</span>
+      <span class="font-mono text-[11px] text-inkMuted">Pictures\AspectSnap • %AppData%\AspectSnap</span>
+    </div>
+  </footer>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+         1. STATE & DOM REFERENCES
+      ========================================================================= */
+      const tabViewfinder = document.getElementById('tabViewfinder');
+      const tabEditor = document.getElementById('tabEditor');
+      const sceneControls = document.getElementById('sceneControls');
+      const viewfinderMode = document.getElementById('viewfinderMode');
+      const editorMode = document.getElementById('editorMode');
+      const backToViewfinderBtn = document.getElementById('backToViewfinderBtn');
+
+      const desktopCanvas = document.getElementById('desktopCanvas');
+      const dCtx = desktopCanvas.getContext('2d');
+      const uploadSceneInput = document.getElementById('uploadSceneInput');
+
+      const vfBox = document.getElementById('vfBox');
+      const vfGrid = document.getElementById('vfGrid');
+      const vfToolbarWrap = document.getElementById('vfToolbarWrap');
+      const vfGrip = document.getElementById('vfGrip');
+      const vfDimReadout = document.getElementById('vfDimReadout');
+      const dimMask = document.getElementById('dimMask');
+      const dimTop = document.getElementById('dimTop');
+      const dimBottom = document.getElementById('dimBottom');
+      const dimLeft = document.getElementById('dimLeft');
+      const dimRight = document.getElementById('dimRight');
+      const shutterFlash = document.getElementById('shutterFlash');
+
+      const customRatioBtn = document.getElementById('customRatioBtn');
+      const customRatioPopover = document.getElementById('customRatioPopover');
+      const customWInput = document.getElementById('customW');
+      const customHInput = document.getElementById('customH');
+      const applyCustomRatio = document.getElementById('applyCustomRatio');
+      const swapRatioBtn = document.getElementById('swapRatioBtn');
+      const toggleGridBtn = document.getElementById('toggleGridBtn');
+      const toggleDimBtn = document.getElementById('toggleDimBtn');
+      const toggleLockBtn = document.getElementById('toggleLockBtn');
+      const toggleAutoEditBtn = document.getElementById('toggleAutoEditBtn');
+      const captureBtn = document.getElementById('captureBtn');
+
+      const captureToast = document.getElementById('captureToast');
+      const toastThumb = document.getElementById('toastThumb');
+      const toastTitle = document.getElementById('toastTitle');
+      const toastAnnotateBtn = document.getElementById('toastAnnotateBtn');
+      const toastDownloadBtn = document.getElementById('toastDownloadBtn');
+      const toastCloseBtn = document.getElementById('toastCloseBtn');
+
+      // Editor DOM
+      const editorViewport = document.getElementById('editorViewport');
+      const editorCanvas = document.getElementById('editorCanvas');
+      const eCtx = editorCanvas.getContext('2d');
+      const inlineTextInput = document.getElementById('inlineTextInput');
+      const edStatusHint = document.getElementById('edStatusHint');
+      const edStatusDims = document.getElementById('edStatusDims');
+      const edUndoBtn = document.getElementById('edUndoBtn');
+      const edRedoBtn = document.getElementById('edRedoBtn');
+      const edDeleteBtn = document.getElementById('edDeleteBtn');
+      const edClearBtn = document.getElementById('edClearBtn');
+      const edCopyBtn = document.getElementById('edCopyBtn');
+      const edSaveBtn = document.getElementById('edSaveBtn');
+      const edTextBgBtn = document.getElementById('edTextBgBtn');
+      const edResetStepBtn = document.getElementById('edResetStepBtn');
+      const edZoomOut = document.getElementById('edZoomOut');
+      const edZoomIn = document.getElementById('edZoomIn');
+      const edZoomFit = document.getElementById('edZoomFit');
+      const edZoom100 = document.getElementById('edZoom100');
+      const edZoomLabel = document.getElementById('edZoomLabel');
+      const editorFeedbackToast = document.getElementById('editorFeedbackToast');
+
+      // App State
+      const state = {
+        mode: 'viewfinder', // 'viewfinder' | 'editor'
+        scene: 'webapp',    // 'webapp' | 'code' | 'analytics' | 'upload'
+        uploadedImage: null,
+        stageW: 900,
+        stageH: 540,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
+
+        // Viewfinder geometry (in logical stage CSS px)
+        vf: {
+          x: 160,
+          y: 90,
+          w: 540,
+          h: 360,
+          ratioW: 3,
+          ratioH: 2,
+          ratioLabel: '3:2',
+          showGrid: true,
+          dimOutside: false,
+          locked: false,
+          autoEdit: true,
+        },
+
+        // Captured image backing canvas (offscreen)
+        capturedCanvas: null,
+        capturedMeta: { w: 540, h: 360, ratio: '3:2' },
+
+        // Editor state
+        ed: {
+          tool: 'arrow',
+          color: '#EF4444',
+          size: 'M',
+          textBg: true,
+          stepCounter: 1,
+          zoom: 1,
+          shapes: [],
+          undoStack: [],
+          redoStack: [],
+          selectedIndex: -1,
+          isDrawing: false,
+          isDraggingShape: false,
+          dragOffsetX: 0,
+          dragOffsetY: 0,
+          currentShape: null,
+        }
+      };
+
+      const SIZE_MAP = { S: 2, M: 3.5, L: 5.5, XL: 8 };
+      const TOOL_HINTS = {
+        select: 'Select: Click a shape to select, drag to move, Delete to remove',
+        draw: 'Draw: Click and drag to sketch freehand',
+        highlight: 'Highlight: Drag to place translucent marker stroke',
+        line: 'Line: Drag to draw straight line (hold Shift to snap 45°)',
+        arrow: 'Arrow: Drag to point (hold Shift to snap 45°)',
+        darrow: '2-Arrow: Drag for double-headed measurement arrow (Shift snaps 45°)',
+        box: 'Box: Drag to frame a rectangular region',
+        circle: 'Circle: Drag to draw an ellipse or callout ring',
+        text: 'Text: Click anywhere on canvas, type label, press Enter',
+        step: 'Step: Click to place auto-incrementing numbered badge',
+        blur: 'Blur: Drag over sensitive text to apply pixelation mosaic',
+      };
+
+      /* =========================================================================
+         2. PROCEDURAL HI-DPI DESKTOP SCENES
+      ========================================================================= */
+      function resizeDesktopCanvas() {
+        const rect = viewfinderMode.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        state.stageW = Math.round(rect.width);
+        state.stageH = Math.round(rect.height);
+        desktopCanvas.width = Math.round(state.stageW * state.dpr);
+        desktopCanvas.height = Math.round(state.stageH * state.dpr);
+        renderDesktopScene();
+        clampViewfinder();
+        updateViewfinderDOM();
+      }
+
+      function renderDesktopScene() {
+        const w = state.stageW;
+        const h = state.stageH;
+        dCtx.save();
+        dCtx.scale(state.dpr, state.dpr);
+
+        if (state.scene === 'upload' && state.uploadedImage) {
+          drawUploadedScene(w, h, state.uploadedImage);
+        } else if (state.scene === 'code') {
+          drawCodeEditorScene(w, h);
+        } else if (state.scene === 'analytics') {
+          drawAnalyticsScene(w, h);
+        } else {
+          drawWebAppScene(w, h);
+        }
+
+        dCtx.restore();
+      }
+
+      function drawUploadedScene(w, h, img) {
+        dCtx.fillStyle = '#0D1017';
+        dCtx.fillRect(0, 0, w, h);
+        const scale = Math.min(w / img.width, h / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        const dx = (w - dw) / 2;
+        const dy = (h - dh) / 2;
+        dCtx.drawImage(img, dx, dy, dw, dh);
+      }
+
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawWebAppScene(w, h) {
+        // Deep neutral desktop wallpaper
+        dCtx.fillStyle = '#0D111A';
+        dCtx.fillRect(0, 0, w, h);
+
+        // Subtle grid pattern
+        dCtx.strokeStyle = 'rgba(255,255,255,0.03)';
+        dCtx.lineWidth = 1;
+        for (let x = 0; x < w; x += 32) {
+          dCtx.beginPath(); dCtx.moveTo(x, 0); dCtx.lineTo(x, h); dCtx.stroke();
+        }
+        for (let y = 0; y < h; y += 32) {
+          dCtx.beginPath(); dCtx.moveTo(0, y); dCtx.lineTo(w, y); dCtx.stroke();
+        }
+
+        // Mock Browser Window
+        const padX = Math.max(24, w * 0.08);
+        const padY = Math.max(28, h * 0.08);
+        const bw = w - padX * 2;
+        const bh = h - padY * 2;
+
+        drawRoundedRect(dCtx, padX, padY, bw, bh, 8);
+        dCtx.fillStyle = '#151923';
+        dCtx.fill();
+        dCtx.strokeStyle = '#2A3142';
+        dCtx.lineWidth = 1;
+        dCtx.stroke();
+
+        // Titlebar
+        dCtx.fillStyle = '#1C212E';
+        dCtx.fillRect(padX + 1, padY + 1, bw - 2, 34);
+        dCtx.fillStyle = '#475569';
+        [0, 1, 2].forEach((i) => {
+          dCtx.beginPath();
+          dCtx.arc(padX + 18 + i * 14, padY + 18, 4.5, 0, Math.PI * 2);
+          dCtx.fill();
+        });
+        // URL bar
+        drawRoundedRect(dCtx, padX + 70, padY + 8, Math.min(340, bw - 100), 19, 4);
+        dCtx.fillStyle = '#0F131C';
+        dCtx.fill();
+        dCtx.fillStyle = '#94A3B8';
+        dCtx.font = '11px "IBM Plex Mono", monospace';
+        dCtx.fillText('https://studio.local/projects/release-v1', padX + 80, padY + 21);
+
+        // Sidebar
+        const sideW = Math.min(165, bw * 0.24);
+        dCtx.fillStyle = '#11151E';
+        dCtx.fillRect(padX + 1, padY + 35, sideW, bh - 36);
+        dCtx.strokeStyle = '#232A38';
+        dCtx.beginPath();
+        dCtx.moveTo(padX + sideW, padY + 35);
+        dCtx.lineTo(padX + sideW, padY + bh);
+        dCtx.stroke();
+
+        const navItems = ['Overview', 'Deployments', 'DPI Profiles', 'Hotkeys', 'API Keys'];
+        navItems.forEach((label, idx) => {
+          const ny = padY + 54 + idx * 30;
+          if (idx === 0) {
+            drawRoundedRect(dCtx, padX + 10, ny - 14, sideW - 20, 24, 4);
+            dCtx.fillStyle = '#1E293B';
+            dCtx.fill();
+            dCtx.fillStyle = '#38BDF8';
+          } else {
+            dCtx.fillStyle = '#94A3B8';
+          }
+          dCtx.font = '500 12px "IBM Plex Sans", sans-serif';
+          dCtx.fillText(label, padX + 20, ny + 2);
+        });
+
+        // Main content area
+        const cx = padX + sideW + 22;
+        const cy = padY + 58;
+        const cw = bw - sideW - 44;
+
+        dCtx.fillStyle = '#F1F5F9';
+        dCtx.font = '600 17px "IBM Plex Sans", sans-serif';
+        dCtx.fillText('Release Pipeline — Windows x64', cx, cy);
+
+        dCtx.fillStyle = '#94A3B8';
+        dCtx.font = '12px "IBM Plex Sans", sans-serif';
+        dCtx.fillText('Self-contained .NET 10 WPF build • PerMonitorV2 enabled', cx, cy + 20);
+
+        // 3 Metric Cards
+        const cardGap = 12;
+        const cardW = (cw - cardGap * 2) / 3;
+        const metrics = [
+          { k: 'BUILD SIZE', v: '14.2 MB', accent: '#38BDF8' },
+          { k: 'COLD START', v: '180 ms', accent: '#22C55E' },
+          { k: 'API TOKEN', v: 'sk_live_9842aF', accent: '#F59E0B' },
+        ];
+        metrics.forEach((m, i) => {
+          const mx = cx + i * (cardW + cardGap);
+          const my = cy + 38;
+          drawRoundedRect(dCtx, mx, my, cardW, 64, 5);
+          dCtx.fillStyle = '#10141D';
+          dCtx.fill();
+          dCtx.strokeStyle = '#252D3D';
+          dCtx.stroke();
+          dCtx.fillStyle = '#64748B';
+          dCtx.font = '500 10px "IBM Plex Mono", monospace';
+          dCtx.fillText(m.k, mx + 12, my + 22);
+          dCtx.fillStyle = m.accent;
+          dCtx.font = '600 15px "IBM Plex Mono", monospace';
+          dCtx.fillText(m.v, mx + 12, my + 46);
+        });
+
+        // Table / Activity Panel
+        const ty = cy + 118;
+        const th = Math.max(100, bh - 190);
+        drawRoundedRect(dCtx, cx, ty, cw, th, 5);
+        dCtx.fillStyle = '#10141D';
+        dCtx.fill();
+        dCtx.strokeStyle = '#252D3D';
+        dCtx.stroke();
+
+        const rows = [
+          ['AspectSnap.exe', 'win-x64', 'PASS', '12:04:11'],
+          ['DpiCoordinateTests', '150% / 200%', 'PASS', '12:04:08'],
+          ['AnnotationExportPng', '3:2 Native', 'PASS', '12:03:55'],
+          ['TraySingleInstance', 'Mutex Lock', 'PASS', '12:03:41'],
+        ];
+        rows.forEach((r, idx) => {
+          const ry = ty + 28 + idx * 30;
+          if (ry > ty + th - 10) return;
+          dCtx.fillStyle = '#E2E8F0';
+          dCtx.font = '500 12px "IBM Plex Mono", monospace';
+          dCtx.fillText(r[0], cx + 14, ry);
+          dCtx.fillStyle = '#94A3B8';
+          dCtx.fillText(r[1], cx + cw * 0.44, ry);
+          dCtx.fillStyle = '#22C55E';
+          dCtx.fillText(r[2], cx + cw * 0.72, ry);
+          dCtx.fillStyle = '#64748B';
+          dCtx.fillText(r[3], cx + cw * 0.84, ry);
+        });
+      }
+
+      function drawCodeEditorScene(w, h) {
+        dCtx.fillStyle = '#0D1017';
+        dCtx.fillRect(0, 0, w, h);
+
+        const padX = Math.max(20, w * 0.06);
+        const padY = Math.max(24, h * 0.06);
+        const ew = w - padX * 2;
+        const eh = h - padY * 2;
+
+        drawRoundedRect(dCtx, padX, padY, ew, eh, 6);
+        dCtx.fillStyle = '#131722';
+        dCtx.fill();
+        dCtx.strokeStyle = '#283044';
+        dCtx.stroke();
+
+        // Tab bar
+        dCtx.fillStyle = '#1A202E';
+        dCtx.fillRect(padX + 1, padY + 1, ew - 2, 32);
+        dCtx.fillStyle = '#131722';
+        dCtx.fillRect(padX + 1, padY + 1, 175, 32);
+        dCtx.fillStyle = '#38BDF8';
+        dCtx.fillRect(padX + 1, padY + 1, 175, 2);
+        dCtx.fillStyle = '#E2E8F0';
+        dCtx.font = '12px "IBM Plex Mono", monospace';
+        dCtx.fillText('CaptureService.cs', padX + 18, padY + 21);
+        dCtx.fillStyle = '#64748B';
+        dCtx.fillText('OverlayWindow.xaml.cs', padX + 195, padY + 21);
+
+        const lines = [
+          { n: '01', t: 'namespace AspectSnap.Core;', c: '#94A3B8' },
+          { n: '02', t: '', c: '#94A3B8' },
+          { n: '03', t: 'public sealed class CaptureService', c: '#38BDF8' },
+          { n: '04', t: '{', c: '#CBD5E1' },
+          { n: '05', t: '    public Bitmap CapturePhysicalRect(Int32Rect rect)', c: '#E2E8F0' },
+          { n: '06', t: '    {', c: '#CBD5E1' },
+          { n: '07', t: '        // Hide viewfinder chrome before CopyFromScreen', c: '#64748B' },
+          { n: '08', t: '        var bmp = new Bitmap(rect.Width, rect.Height);', c: '#A5F3FC' },
+          { n: '09', t: '        using var g = Graphics.FromImage(bmp);', c: '#E2E8F0' },
+          { n: '10', t: '        g.CopyFromScreen(rect.X, rect.Y, 0, 0, bmp.Size);', c: '#FDE047' },
+          { n: '11', t: '        return bmp;', c: '#4ADE80' },
+          { n: '12', t: '    }', c: '#CBD5E1' },
+          { n: '13', t: '}', c: '#CBD5E1' },
+        ];
+
+        lines.forEach((line, idx) => {
+          const ly = padY + 62 + idx * 26;
+          if (ly > padY + eh - 18) return;
+          dCtx.fillStyle = '#475569';
+          dCtx.font = '12px "IBM Plex Mono", monospace';
+          dCtx.fillText(line.n, padX + 16, ly);
+          dCtx.fillStyle = line.c;
+          dCtx.fillText(line.t, padX + 52, ly);
+        });
+      }
+
+      function drawAnalyticsScene(w, h) {
+        dCtx.fillStyle = '#0E121A';
+        dCtx.fillRect(0, 0, w, h);
+
+        const padX = Math.max(24, w * 0.08);
+        const padY = Math.max(28, h * 0.08);
+        const bw = w - padX * 2;
+        const bh = h - padY * 2;
+
+        drawRoundedRect(dCtx, padX, padY, bw, bh, 6);
+        dCtx.fillStyle = '#141924';
+        dCtx.fill();
+        dCtx.strokeStyle = '#283145';
+        dCtx.stroke();
+
+        dCtx.fillStyle = '#F8FAFC';
+        dCtx.font = '600 16px "IBM Plex Sans", sans-serif';
+        dCtx.fillText('Frame Capture Telemetry — Q4 Spec', padX + 24, padY + 36);
+        dCtx.fillStyle = '#94A3B8';
+        dCtx.font = '12px "IBM Plex Mono", monospace';
+        dCtx.fillText('ASPECT DISTRIBUTION  •  NATIVE DPI SAMPLES', padX + 24, padY + 56);
+
+        // Bar Chart
+        const chartX = padX + 24;
+        const chartY = padY + 86;
+        const chartW = bw - 48;
+        const chartH = bh - 135;
+
+        dCtx.strokeStyle = '#242C3D';
+        for (let i = 0; i <= 4; i++) {
+          const gy = chartY + (chartH / 4) * i;
+          dCtx.beginPath(); dCtx.moveTo(chartX, gy); dCtx.lineTo(chartX + chartW, gy); dCtx.stroke();
+        }
+
+        const bars = [
+          { label: '1:1', val: 0.58, color: '#38BDF8' },
+          { label: '4:5', val: 0.44, color: '#38BDF8' },
+          { label: '4:3', val: 0.62, color: '#38BDF8' },
+          { label: '3:2', val: 0.88, color: '#22C55E' },
+          { label: '16:9', val: 0.94, color: '#38BDF8' },
+          { label: '9:16', val: 0.51, color: '#38BDF8' },
+          { label: '21:9', val: 0.35, color: '#38BDF8' },
+        ];
+        const slot = chartW / bars.length;
+        const barW = Math.min(48, slot * 0.56);
+        bars.forEach((b, i) => {
+          const bx = chartX + i * slot + (slot - barW) / 2;
+          const barH = chartH * b.val;
+          const by = chartY + chartH - barH;
+          dCtx.fillStyle = b.color;
+          dCtx.fillRect(bx, by, barW, barH);
+          dCtx.fillStyle = '#CBD5E1';
+          dCtx.font = '11px "IBM Plex Mono", monospace';
+          dCtx.textAlign = 'center';
+          dCtx.fillText(b.label, bx + barW / 2, chartY + chartH + 20);
+        });
+        dCtx.textAlign = 'left';
+      }
+
+      /* =========================================================================
+         3. VIEWFINDER GEOMETRY, DRAG, RESIZE & CAPTURE
+      ========================================================================= */
+      function clampViewfinder() {
+        const vf = state.vf;
+        const minW = 140;
+        const maxW = Math.max(minW, state.stageW - 32);
+        const maxH = Math.max(100, state.stageH - 76);
+
+        const ratio = vf.ratioW / vf.ratioH;
+        if (vf.w > maxW) { vf.w = maxW; vf.h = vf.w / ratio; }
+        if (vf.h > maxH) { vf.h = maxH; vf.w = vf.h * ratio; }
+        if (vf.w < minW) { vf.w = minW; vf.h = vf.w / ratio; }
+
+        vf.w = Math.round(vf.w);
+        vf.h = Math.round(vf.h);
+        vf.x = Math.max(12, Math.min(state.stageW - vf.w - 12, Math.round(vf.x)));
+        vf.y = Math.max(52, Math.min(state.stageH - vf.h - 14, Math.round(vf.y)));
+      }
+
+      function updateViewfinderDOM() {
+        const vf = state.vf;
+        vfBox.style.left = vf.x + 'px';
+        vfBox.style.top = vf.y + 'px';
+        vfBox.style.width = vf.w + 'px';
+        vfBox.style.height = vf.h + 'px';
+        vfBox.style.cursor = vf.locked ? 'default' : 'move';
+
+        // Position toolbar above viewfinder (or inside top if near edge)
+        const tbTop = Math.max(8, vf.y - 44);
+        const tbLeft = Math.max(8, Math.min(state.stageW - 560, vf.x));
+        vfToolbarWrap.style.top = tbTop + 'px';
+        vfToolbarWrap.style.left = tbLeft + 'px';
+
+        // Pixel readout
+        vfDimReadout.textContent = `${vf.w}×${vf.h}`;
+
+        // Grid visibility
+        vfGrid.style.display = vf.showGrid ? 'block' : 'none';
+
+        // 4-sided Dim Mask
+        if (vf.dimOutside) {
+          dimMask.classList.remove('hidden');
+          dimTop.style.cssText = `top:0; left:0; right:0; height:${vf.y}px;`;
+          dimBottom.style.cssText = `top:${vf.y + vf.h}px; left:0; right:0; bottom:0;`;
+          dimLeft.style.cssText = `top:${vf.y}px; left:0; width:${vf.x}px; height:${vf.h}px;`;
+          dimRight.style.cssText = `top:${vf.y}px; left:${vf.x + vf.w}px; right:0; height:${vf.h}px;`;
+        } else {
+          dimMask.classList.add('hidden');
+        }
+      }
+
+      function setAspectRatio(rw, rh, label) {
+        state.vf.ratioW = rw;
+        state.vf.ratioH = rh;
+        state.vf.ratioLabel = label;
+
+        // Keep center anchored while adjusting to new ratio
+        const cx = state.vf.x + state.vf.w / 2;
+        const cy = state.vf.y + state.vf.h / 2;
+        const targetRatio = rw / rh;
+        let newW = state.vf.w;
+        let newH = newW / targetRatio;
+
+        const maxH = state.stageH - 84;
+        const maxW = state.stageW - 36;
+        if (newH > maxH) { newH = maxH; newW = newH * targetRatio; }
+        if (newW > maxW) { newW = maxW; newH = newW / targetRatio; }
+
+        state.vf.w = newW;
+        state.vf.h = newH;
+        state.vf.x = cx - newW / 2;
+        state.vf.y = cy - newH / 2;
+
+        // Highlight active ratio button
+        document.querySelectorAll('.vf-ratio-btn').forEach((btn) => {
+          const isMatch = btn.dataset.label === label;
+          btn.classList.toggle('bg-cyanFrame', isMatch);
+          btn.classList.toggle('text-[#0B1220]', isMatch);
+          btn.classList.toggle('font-semibold', isMatch);
+          btn.classList.toggle('text-[#CBD5E1]', !isMatch);
+        });
+
+        clampViewfinder();
+        updateViewfinderDOM();
+      }
+
+      // Ratio button clicks
+      document.querySelectorAll('.vf-ratio-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          customRatioPopover.classList.add('hidden');
+          setAspectRatio(Number(btn.dataset.w), Number(btn.dataset.h), btn.dataset.label);
+        });
+      });
+
+      // Custom ratio popover
+      customRatioBtn.addEventListener('click', () => {
+        customRatioPopover.classList.toggle('hidden');
+      });
+      applyCustomRatio.addEventListener('click', () => {
+        const w = Math.max(1, Math.min(99, parseInt(customWInput.value, 10) || 1));
+        const h = Math.max(1, Math.min(99, parseInt(customHInput.value, 10) || 1));
+        customRatioPopover.classList.add('hidden');
+        setAspectRatio(w, h, `${w}:${h}`);
+      });
+
+      // Swap orientation
+      swapRatioBtn.addEventListener('click', () => {
+        const { ratioW, ratioH } = state.vf;
+        setAspectRatio(ratioH, ratioW, `${ratioH}:${ratioW}`);
+      });
+
+      // Toggle Grid
+      toggleGridBtn.addEventListener('click', () => {
+        state.vf.showGrid = !state.vf.showGrid;
+        toggleGridBtn.classList.toggle('bg-[#2B3445]', state.vf.showGrid);
+        toggleGridBtn.classList.toggle('text-cyanFrame', state.vf.showGrid);
+        toggleGridBtn.classList.toggle('border', state.vf.showGrid);
+        toggleGridBtn.classList.toggle('border-cyanFrame/40', state.vf.showGrid);
+        toggleGridBtn.classList.toggle('bg-[#232936]', !state.vf.showGrid);
+        toggleGridBtn.classList.toggle('text-[#CBD5E1]', !state.vf.showGrid);
+        updateViewfinderDOM();
+      });
+
+      // Toggle Dim
+      toggleDimBtn.addEventListener('click', () => {
+        state.vf.dimOutside = !state.vf.dimOutside;
+        toggleDimBtn.classList.toggle('bg-[#2B3445]', state.vf.dimOutside);
+        toggleDimBtn.classList.toggle('text-cyanFrame', state.vf.dimOutside);
+        toggleDimBtn.classList.toggle('border', state.vf.dimOutside);
+        toggleDimBtn.classList.toggle('border-cyanFrame/40', state.vf.dimOutside);
+        toggleDimBtn.classList.toggle('bg-[#232936]', !state.vf.dimOutside);
+        toggleDimBtn.classList.toggle('text-[#CBD5E1]', !state.vf.dimOutside);
+        updateViewfinderDOM();
+      });
+
+      // Toggle Lock
+      toggleLockBtn.addEventListener('click', () => {
+        state.vf.locked = !state.vf.locked;
+        toggleLockBtn.textContent = state.vf.locked ? '🔒' : '🔓';
+        toggleLockBtn.classList.toggle('bg-[#2B3445]', state.vf.locked);
+        toggleLockBtn.classList.toggle('text-cyanFrame', state.vf.locked);
+        updateViewfinderDOM();
+      });
+
+      // Toggle Auto-Edit
+      toggleAutoEditBtn.addEventListener('click', () => {
+        state.vf.autoEdit = !state.vf.autoEdit;
+        toggleAutoEditBtn.classList.toggle('bg-[#2B3445]', state.vf.autoEdit);
+        toggleAutoEditBtn.classList.toggle('text-cyanFrame', state.vf.autoEdit);
+        toggleAutoEditBtn.classList.toggle('border', state.vf.autoEdit);
+        toggleAutoEditBtn.classList.toggle('border-cyanFrame/40', state.vf.autoEdit);
+        toggleAutoEditBtn.classList.toggle('bg-[#232936]', !state.vf.autoEdit);
+        toggleAutoEditBtn.classList.toggle('text-[#CBD5E1]', !state.vf.autoEdit);
+      });
+
+      // Drag & Aspect-Locked Corner Resize
+      let vfAction = null; // { type: 'move' | 'resize', handle, startX, startY, orig: {x,y,w,h} }
+
+      function startVfDrag(e) {
+        if (state.vf.locked) return;
+        const pt = getPointerPos(e);
+        vfAction = {
+          type: 'move',
+          startX: pt.x,
+          startY: pt.y,
+          orig: { x: state.vf.x, y: state.vf.y, w: state.vf.w, h: state.vf.h }
+        };
+        e.preventDefault();
+      }
+
+      vfGrip.addEventListener('mousedown', startVfDrag);
+      vfGrip.addEventListener('touchstart', startVfDrag, { passive: false });
+
+      vfBox.addEventListener('mousedown', (e) => {
+        if (e.target.dataset.handle) {
+          if (state.vf.locked) return;
+          const pt = getPointerPos(e);
+          vfAction = {
+            type: 'resize',
+            handle: e.target.dataset.handle,
+            startX: pt.x,
+            startY: pt.y,
+            orig: { x: state.vf.x, y: state.vf.y, w: state.vf.w, h: state.vf.h }
+          };
+          e.preventDefault();
+          return;
+        }
+        startVfDrag(e);
+      });
+
+      vfBox.addEventListener('touchstart', (e) => {
+        if (e.target.dataset.handle) {
+          if (state.vf.locked) return;
+          const pt = getPointerPos(e);
+          vfAction = {
+            type: 'resize',
+            handle: e.target.dataset.handle,
+            startX: pt.x,
+            startY: pt.y,
+            orig: { x: state.vf.x, y: state.vf.y, w: state.vf.w, h: state.vf.h }
+          };
+          e.preventDefault();
+          return;
+        }
+        startVfDrag(e);
+      }, { passive: false });
+
+      function onVfMove(e) {
+        if (!vfAction) return;
+        const pt = getPointerPos(e);
+        const dx = pt.x - vfAction.startX;
+        const dy = pt.y - vfAction.startY;
+        const o = vfAction.orig;
+
+        if (vfAction.type === 'move') {
+          state.vf.x = o.x + dx;
+          state.vf.y = o.y + dy;
+        } else {
+          const ratio = state.vf.ratioW / state.vf.ratioH;
+          let newW = o.w;
+          if (vfAction.handle === 'se' || vfAction.handle === 'ne') {
+            newW = Math.max(140, o.w + dx);
+          } else {
+            newW = Math.max(140, o.w - dx);
+          }
+          let newH = newW / ratio;
+
+          // Keep opposite corner anchored
+          let newX = o.x;
+          let newY = o.y;
+          if (vfAction.handle === 'nw' || vfAction.handle === 'sw') {
+            newX = o.x + (o.w - newW);
+          }
+          if (vfAction.handle === 'nw' || vfAction.handle === 'ne') {
+            newY = o.y + (o.h - newH);
+          }
+          state.vf.x = newX;
+          state.vf.y = newY;
+          state.vf.w = newW;
+          state.vf.h = newH;
+        }
+
+        clampViewfinder();
+        updateViewfinderDOM();
+      }
+
+      function onVfEnd() {
+        vfAction = null;
+      }
+
+      window.addEventListener('mousemove', onVfMove);
+      window.addEventListener('mouseup', onVfEnd);
+      window.addEventListener('touchmove', onVfMove, { passive: false });
+      window.addEventListener('touchend', onVfEnd);
+
+      // Keyboard Nudge inside Viewfinder Stage
+      viewfinderMode.addEventListener('keydown', (e) => {
+        if (state.mode !== 'viewfinder' || state.vf.locked) return;
+        const step = e.shiftKey ? 10 : 1;
+        let moved = true;
+        if (e.key === 'ArrowLeft') state.vf.x -= step;
+        else if (e.key === 'ArrowRight') state.vf.x += step;
+        else if (e.key === 'ArrowUp') state.vf.y -= step;
+        else if (e.key === 'ArrowDown') state.vf.y += step;
+        else moved = false;
+
+        if (moved) {
+          e.preventDefault();
+          clampViewfinder();
+          updateViewfinderDOM();
+        }
+      });
+
+      function getPointerPos(e) {
+        if (e.touches && e.touches.length) {
+          return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+        return { x: e.clientX, y: e.clientY };
+      }
+
+      // Perform Pixel-Accurate Capture
+      function performCapture(forceOpenEditor = false) {
+        const vf = state.vf;
+        const off = document.createElement('canvas');
+        off.width = Math.round(vf.w * state.dpr);
+        off.height = Math.round(vf.h * state.dpr);
+        const oCtx = off.getContext('2d');
+
+        // Copy exact backing pixels from desktopCanvas
+        oCtx.drawImage(
+          desktopCanvas,
+          Math.round(vf.x * state.dpr),
+          Math.round(vf.y * state.dpr),
+          off.width,
+          off.height,
+          0,
+          0,
+          off.width,
+          off.height
+        );
+
+        state.capturedCanvas = off;
+        state.capturedMeta = { w: vf.w, h: vf.h, ratio: vf.ratioLabel };
+
+        // Trigger brief shutter flash
+        shutterFlash.classList.remove('shutter-flash');
+        void shutterFlash.offsetWidth;
+        shutterFlash.classList.add('shutter-flash');
+
+        if (forceOpenEditor || state.vf.autoEdit) {
+          loadCaptureIntoEditor();
+          switchMode('editor');
+        } else {
+          toastThumb.src = off.toDataURL('image/png');
+          toastTitle.textContent = `${vf.w} × ${vf.h} px (${vf.ratioLabel})`;
+          captureToast.classList.remove('hidden');
+        }
+      }
+
+      captureBtn.addEventListener('click', () => performCapture(false));
+      toastAnnotateBtn.addEventListener('click', () => {
+        captureToast.classList.add('hidden');
+        loadCaptureIntoEditor();
+        switchMode('editor');
+      });
+      toastDownloadBtn.addEventListener('click', () => {
+        if (!state.capturedCanvas) return;
+        downloadCanvasAsPng(state.capturedCanvas, `AspectSnap_${state.capturedMeta.w}x${state.capturedMeta.h}.png`);
+      });
+      toastCloseBtn.addEventListener('click', () => captureToast.classList.add('hidden'));
+
+      /* =========================================================================
+         4. SCENE SWITCHING & IMAGE UPLOAD
+      ========================================================================= */
+      document.querySelectorAll('.scene-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.scene = btn.dataset.scene;
+          document.querySelectorAll('.scene-btn').forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('bg-stoneRec', active);
+            b.classList.toggle('text-inkPrimary', active);
+            b.classList.toggle('text-inkSecondary', !active);
+          });
+          renderDesktopScene();
+        });
+      });
+
+      uploadSceneInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.uploadedImage = img;
+            state.scene = 'upload';
+            document.querySelectorAll('.scene-btn').forEach((b) => {
+              b.classList.remove('bg-stoneRec', 'text-inkPrimary');
+              b.classList.add('text-inkSecondary');
+            });
+            renderDesktopScene();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      /* =========================================================================
+         5. MODE SWITCHING
+      ========================================================================= */
+      function switchMode(targetMode) {
+        state.mode = targetMode;
+        const isVf = targetMode === 'viewfinder';
+
+        viewfinderMode.classList.toggle('hidden', !isVf);
+        editorMode.classList.toggle('hidden', isVf);
+        editorMode.classList.toggle('flex', !isVf);
+        sceneControls.classList.toggle('hidden', !isVf);
+
+        tabViewfinder.setAttribute('aria-selected', String(isVf));
+        tabEditor.setAttribute('aria-selected', String(!isVf));
+
+        tabViewfinder.classList.toggle('bg-inkPrimary', isVf);
+        tabViewfinder.classList.toggle('text-stoneElev', isVf);
+        tabViewfinder.classList.toggle('text-inkSecondary', !isVf);
+
+        tabEditor.classList.toggle('bg-inkPrimary', !isVf);
+        tabEditor.classList.toggle('text-stoneElev', !isVf);
+        tabEditor.classList.toggle('text-inkSecondary', isVf);
+
+        if (!isVf) {
+          if (!state.capturedCanvas) {
+            performCapture(true);
+            return;
+          }
+          fitEditorZoom();
+          renderEditorCanvas();
+        } else {
+          resizeDesktopCanvas();
+        }
+      }
+
+      tabViewfinder.addEventListener('click', () => switchMode('viewfinder'));
+      tabEditor.addEventListener('click', () => switchMode('editor'));
+      backToViewfinderBtn.addEventListener('click', () => switchMode('viewfinder'));
+
+      /* =========================================================================
+         6. ANNOTATION EDITOR ENGINE
+      ========================================================================= */
+      function loadCaptureIntoEditor() {
+        if (!state.capturedCanvas) return;
+        state.ed.shapes = [];
+        state.ed.undoStack = [];
+        state.ed.redoStack = [];
+        state.ed.selectedIndex = -1;
+        state.ed.stepCounter = 1;
+        editorCanvas.width = state.capturedCanvas.width;
+        editorCanvas.height = state.capturedCanvas.height;
+        edStatusDims.textContent = `${state.capturedMeta.w} × ${state.capturedMeta.h} px (${state.capturedMeta.ratio})`;
+        updateUndoRedoUI();
+        fitEditorZoom();
+        renderEditorCanvas();
+      }
+
+      function applyEditorZoom(z) {
+        state.ed.zoom = Math.max(0.25, Math.min(2.5, z));
+        const cssW = Math.round(state.capturedMeta.w * state.ed.zoom);
+        const cssH = Math.round(state.capturedMeta.h * state.ed.zoom);
+        editorCanvas.style.width = cssW + 'px';
+        editorCanvas.style.height = cssH + 'px';
+        edZoomLabel.textContent = Math.round(state.ed.zoom * 100) + '%';
+      }
+
+      function fitEditorZoom() {
+        const vp = editorViewport.getBoundingClientRect();
+        if (vp.width < 40 || vp.height < 40) return applyEditorZoom(1);
+        const scale = Math.min((vp.width - 36) / state.capturedMeta.w, (vp.height - 36) / state.capturedMeta.h, 1);
+        applyEditorZoom(scale);
+      }
+
+      function pushHistory() {
+        state.ed.undoStack.push(JSON.stringify(state.ed.shapes));
+        if (state.ed.undoStack.length > 50) state.ed.undoStack.shift();
+        state.ed.redoStack = [];
+        updateUndoRedoUI();
+      }
+
+      function updateUndoRedoUI() {
+        edUndoBtn.disabled = state.ed.undoStack.length === 0;
+        edRedoBtn.disabled = state.ed.redoStack.length === 0;
+        edDeleteBtn.disabled = state.ed.selectedIndex < 0;
+      }
+
+      function setEditorTool(tool) {
+        commitInlineText();
+        state.ed.tool = tool;
+        if (tool !== 'select') state.ed.selectedIndex = -1;
+        document.querySelectorAll('.ed-tool-btn').forEach((btn) => {
+          const active = btn.dataset.tool === tool;
+          btn.classList.toggle('bg-editorBlue', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('font-medium', active);
+          btn.classList.toggle('bg-[#1E2430]', !active);
+          btn.classList.toggle('text-[#CBD5E1]', !active);
+        });
+        editorCanvas.style.cursor = tool === 'select' ? 'default' : (tool === 'text' ? 'text' : 'crosshair');
+        edStatusHint.textContent = TOOL_HINTS[tool] || '';
+        updateUndoRedoUI();
+        renderEditorCanvas();
+      }
+
+      document.querySelectorAll('.ed-tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setEditorTool(btn.dataset.tool));
+      });
+
+      document.querySelectorAll('.ed-swatch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          state.ed.color = sw.dataset.color;
+          document.querySelectorAll('.ed-swatch').forEach((s) => {
+            s.classList.remove('ring-2', 'ring-white', 'ring-offset-1', 'ring-offset-[#12161E]');
+          });
+          sw.classList.add('ring-2', 'ring-white', 'ring-offset-1', 'ring-offset-[#12161E]');
+        });
+      });
+
+      document.querySelectorAll('.ed-size-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.ed.size = btn.dataset.size;
+          document.querySelectorAll('.ed-size-btn').forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('bg-editorBlue', active);
+            b.classList.toggle('text-white', active);
+            b.classList.toggle('font-semibold', active);
+            b.classList.toggle('bg-[#1E2430]', !active);
+            b.classList.toggle('text-[#CBD5E1]', !active);
+          });
+        });
+      });
+
+      edTextBgBtn.addEventListener('click', () => {
+        state.ed.textBg = !state.ed.textBg;
+        edTextBgBtn.classList.toggle('bg-editorBlue', state.ed.textBg);
+        edTextBgBtn.classList.toggle('text-white', state.ed.textBg);
+        edTextBgBtn.classList.toggle('bg-[#1E2430]', !state.ed.textBg);
+        edTextBgBtn.classList.toggle('text-[#CBD5E1]', !state.ed.textBg);
+      });
+
+      edResetStepBtn.addEventListener('click', () => {
+        state.ed.stepCounter = 1;
+        showEditorToast('Step counter reset to ①');
+      });
+
+      edZoomOut.addEventListener('click', () => applyEditorZoom(state.ed.zoom - 0.15));
+      edZoomIn.addEventListener('click', () => applyEditorZoom(state.ed.zoom + 0.15));
+      edZoomFit.addEventListener('click', fitEditorZoom);
+      edZoom100.addEventListener('click', () => applyEditorZoom(1));
+
+      edUndoBtn.addEventListener('click', () => {
+        if (!state.ed.undoStack.length) return;
+        state.ed.redoStack.push(JSON.stringify(state.ed.shapes));
+        state.ed.shapes = JSON.parse(state.ed.undoStack.pop());
+        state.ed.selectedIndex = -1;
+        updateUndoRedoUI();
+        renderEditorCanvas();
+      });
+
+      edRedoBtn.addEventListener('click', () => {
+        if (!state.ed.redoStack.length) return;
+        state.ed.undoStack.push(JSON.stringify(state.ed.shapes));
+        state.ed.shapes = JSON.parse(state.ed.redoStack.pop());
+        state.ed.selectedIndex = -1;
+        updateUndoRedoUI();
+        renderEditorCanvas();
+      });
+
+      edDeleteBtn.addEventListener('click', () => {
+        if (state.ed.selectedIndex < 0) return;
+        pushHistory();
+        state.ed.shapes.splice(state.ed.selectedIndex, 1);
+        state.ed.selectedIndex = -1;
+        updateUndoRedoUI();
+        renderEditorCanvas();
+      });
+
+      edClearBtn.addEventListener('click', () => {
+        if (!state.ed.shapes.length) return;
+        pushHistory();
+        state.ed.shapes = [];
+        state.ed.selectedIndex = -1;
+        state.ed.stepCounter = 1;
+        updateUndoRedoUI();
+        renderEditorCanvas();
+      });
+
+      function showEditorToast(msg) {
+        editorFeedbackToast.textContent = msg;
+        editorFeedbackToast.classList.remove('hidden');
+        clearTimeout(showEditorToast._t);
+        showEditorToast._t = setTimeout(() => editorFeedbackToast.classList.add('hidden'), 2200);
+      }
+
+      edCopyBtn.addEventListener('click', async () => {
+        const prevSel = state.ed.selectedIndex;
+        state.ed.selectedIndex = -1;
+        renderEditorCanvas();
+        try {
+          if (navigator.clipboard && window.ClipboardItem) {
+            const blob = await new Promise((res) => editorCanvas.toBlob(res, 'image/png'));
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            showEditorToast('Copied PNG to clipboard');
+          } else {
+            showEditorToast('Clipboard API unavailable in iframe — use Save PNG');
+          }
+        } catch (err) {
+          showEditorToast('Clipboard blocked by browser — use Save PNG');
+        }
+        state.ed.selectedIndex = prevSel;
+        renderEditorCanvas();
+      });
+
+      edSaveBtn.addEventListener('click', () => {
+        const prevSel = state.ed.selectedIndex;
+        state.ed.selectedIndex = -1;
+        renderEditorCanvas();
+        downloadCanvasAsPng(editorCanvas, `AspectSnap_Annotated_${state.capturedMeta.w}x${state.capturedMeta.h}.png`);
+        showEditorToast('Saved annotated PNG');
+        state.ed.selectedIndex = prevSel;
+        renderEditorCanvas();
+      });
+
+      function downloadCanvasAsPng(canvas, filename) {
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+
+      // Convert mouse/touch event to logical captured coordinates
+      function getCanvasPoint(e) {
+        const rect = editorCanvas.getBoundingClientRect();
+        const pt = getPointerPos(e);
+        return {
+          x: (pt.x - rect.left) / state.ed.zoom,
+          y: (pt.y - rect.top) / state.ed.zoom
+        };
+      }
+
+      function snap45(x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        return { x: x1 + Math.cos(angle) * dist, y: y1 + Math.sin(angle) * dist };
+      }
+
+      // Inline Text Tool
+      let pendingTextPos = null;
+      function openInlineText(x, y) {
+        pendingTextPos = { x, y };
+        inlineTextInput.value = '';
+        inlineTextInput.style.left = Math.max(4, x * state.ed.zoom) + 'px';
+        inlineTextInput.style.top = Math.max(4, y * state.ed.zoom - 14) + 'px';
+        inlineTextInput.classList.remove('hidden');
+        setTimeout(() => inlineTextInput.focus(), 0);
+      }
+
+      function commitInlineText() {
+        if (!pendingTextPos || inlineTextInput.classList.contains('hidden')) return;
+        const val = inlineTextInput.value.trim();
+        if (val) {
+          pushHistory();
+          state.ed.shapes.push({
+            type: 'text',
+            x: pendingTextPos.x,
+            y: pendingTextPos.y,
+            text: val,
+            color: state.ed.color,
+            size: state.ed.size,
+            textBg: state.ed.textBg
+          });
+        }
+        inlineTextInput.classList.add('hidden');
+        pendingTextPos = null;
+        renderEditorCanvas();
+      }
+
+      inlineTextInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitInlineText(); }
+        if (e.key === 'Escape') { inlineTextInput.classList.add('hidden'); pendingTextPos = null; }
+      });
+      inlineTextInput.addEventListener('blur', commitInlineText);
+
+      // Hit testing for Select tool
+      function getShapeBounds(s) {
+        if (s.type === 'draw' || s.type === 'highlight') {
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          s.points.forEach((p) => {
+            if (p.x < minX) minX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y > maxY) maxY = p.y;
+          });
+          return { x: minX - 6, y: minY - 6, w: maxX - minX + 12, h: maxY - minY + 12 };
+        }
+        if (s.type === 'step') {
+          return { x: s.x - 16, y: s.y - 16, w: 32, h: 32 };
+        }
+        if (s.type === 'text') {
+          const fs = 12 + SIZE_MAP[s.size] * 1.4;
+          const approxW = Math.max(40, s.text.length * fs * 0.62 + 16);
+          return { x: s.x - 6, y: s.y - fs, w: approxW, h: fs + 12 };
+        }
+        const x = Math.min(s.x1, s.x2);
+        const y = Math.min(s.y1, s.y2);
+        return { x: x - 6, y: y - 6, w: Math.abs(s.x2 - s.x1) + 12, h: Math.abs(s.y2 - s.y1) + 12 };
+      }
+
+      function hitTestShape(px, py) {
+        for (let i = state.ed.shapes.length - 1; i >= 0; i--) {
+          const b = getShapeBounds(state.ed.shapes[i]);
+          if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      function translateShape(s, dx, dy) {
+        if (s.type === 'draw' || s.type === 'highlight') {
+          s.points.forEach((p) => { p.x += dx; p.y += dy; });
+        } else if (s.type === 'step' || s.type === 'text') {
+          s.x += dx; s.y += dy;
+        } else {
+          s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy;
+        }
+      }
+
+      // Editor Pointer Events
+      function onEditorDown(e) {
+        if (e.target === inlineTextInput) return;
+        commitInlineText();
+        const pt = getCanvasPoint(e);
+        const tool = state.ed.tool;
+
+        if (tool === 'select') {
+          const idx = hitTestShape(pt.x, pt.y);
+          state.ed.selectedIndex = idx;
+          if (idx >= 0) {
+            pushHistory();
+            state.ed.isDraggingShape = true;
+            state.ed.dragOffsetX = pt.x;
+            state.ed.dragOffsetY = pt.y;
+          }
+          updateUndoRedoUI();
+          renderEditorCanvas();
+          return;
+        }
+
+        if (tool === 'text') {
+          openInlineText(pt.x, pt.y);
+          return;
+        }
+
+        if (tool === 'step') {
+          pushHistory();
+          state.ed.shapes.push({
+            type: 'step',
+            x: pt.x,
+            y: pt.y,
+            num: state.ed.stepCounter++,
+            color: state.ed.color,
+            size: state.ed.size
+          });
+          renderEditorCanvas();
+          return;
+        }
+
+        state.ed.isDrawing = true;
+        if (tool === 'draw' || tool === 'highlight') {
+          state.ed.currentShape = {
+            type: tool,
+            color: state.ed.color,
+            size: state.ed.size,
+            points: [{ x: pt.x, y: pt.y }]
+          };
+        } else {
+          state.ed.currentShape = {
+            type: tool,
+            color: state.ed.color,
+            size: state.ed.size,
+            x1: pt.x,
+            y1: pt.y,
+            x2: pt.x,
+            y2: pt.y
+          };
+        }
+        renderEditorCanvas();
+      }
+
+      function onEditorMove(e) {
+        if (state.ed.isDraggingShape && state.ed.selectedIndex >= 0) {
+          const pt = getCanvasPoint(e);
+          const dx = pt.x - state.ed.dragOffsetX;
+          const dy = pt.y - state.ed.dragOffsetY;
+          translateShape(state.ed.shapes[state.ed.selectedIndex], dx, dy);
+          state.ed.dragOffsetX = pt.x;
+          state.ed.dragOffsetY = pt.y;
+          renderEditorCanvas();
+          return;
+        }
+        if (!state.ed.isDrawing || !state.ed.currentShape) return;
+        const pt = getCanvasPoint(e);
+        const s = state.ed.currentShape;
+        if (s.type === 'draw' || s.type === 'highlight') {
+          s.points.push({ x: pt.x, y: pt.y });
+        } else {
+          if (e.shiftKey && (s.type === 'arrow' || s.type === 'darrow' || s.type === 'line')) {
+            const snapped = snap45(s.x1, s.y1, pt.x, pt.y);
+            s.x2 = snapped.x;
+            s.y2 = snapped.y;
+          } else {
+            s.x2 = pt.x;
+            s.y2 = pt.y;
+          }
+        }
+        renderEditorCanvas();
+      }
+
+      function onEditorUp() {
+        if (state.ed.isDraggingShape) {
+          state.ed.isDraggingShape = false;
+          return;
+        }
+        if (!state.ed.isDrawing || !state.ed.currentShape) return;
+        state.ed.isDrawing = false;
+        const s = state.ed.currentShape;
+        const valid = (s.type === 'draw' || s.type === 'highlight')
+          ? s.points.length > 1
+          : Math.hypot(s.x2 - s.x1, s.y2 - s.y1) > 4;
+
+        if (valid) {
+          pushHistory();
+          state.ed.shapes.push(s);
+        }
+        state.ed.currentShape = null;
+        renderEditorCanvas();
+      }
+
+      editorCanvas.addEventListener('mousedown', onEditorDown);
+      window.addEventListener('mousemove', onEditorMove);
+      window.addEventListener('mouseup', onEditorUp);
+      editorCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); onEditorDown(e); }, { passive: false });
+      window.addEventListener('touchmove', (e) => { if (state.ed.isDrawing || state.ed.isDraggingShape) { e.preventDefault(); onEditorMove(e); } }, { passive: false });
+      window.addEventListener('touchend', onEditorUp);
+
+      // Render Editor Canvas (Base Capture + All Annotations + Selection Box)
+      function renderEditorCanvas() {
+        if (!state.capturedCanvas) return;
+        eCtx.save();
+        eCtx.setTransform(1, 0, 0, 1, 0, 0);
+        eCtx.clearRect(0, 0, editorCanvas.width, editorCanvas.height);
+        eCtx.drawImage(state.capturedCanvas, 0, 0);
+
+        eCtx.scale(state.dpr, state.dpr);
+        state.ed.shapes.forEach((s) => drawShape(eCtx, s));
+        if (state.ed.currentShape) drawShape(eCtx, state.ed.currentShape);
+
+        // Selection dashed outline
+        if (state.ed.selectedIndex >= 0 && state.ed.shapes[state.ed.selectedIndex]) {
+          const b = getShapeBounds(state.ed.shapes[state.ed.selectedIndex]);
+          eCtx.save();
+          eCtx.strokeStyle = '#38BDF8';
+          eCtx.lineWidth = 1.5;
+          eCtx.setLineDash([4, 3]);
+          eCtx.strokeRect(b.x, b.y, b.w, b.h);
+          eCtx.restore();
+        }
+        eCtx.restore();
+      }
+
+      function drawArrowHead(ctx, x1, y1, x2, y2, headLen) {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawPixelatedBlur(ctx, x1, y1, x2, y2) {
+        const rx = Math.max(0, Math.min(x1, x2));
+        const ry = Math.max(0, Math.min(y1, y2));
+        const rw = Math.min(state.capturedMeta.w - rx, Math.abs(x2 - x1));
+        const rh = Math.min(state.capturedMeta.h - ry, Math.abs(y2 - y1));
+        if (rw < 4 || rh < 4) return;
+
+        const block = 9;
+        const smallW = Math.max(1, Math.floor(rw / block));
+        const smallH = Math.max(1, Math.floor(rh / block));
+
+        const tmp = document.createElement('canvas');
+        tmp.width = smallW;
+        tmp.height = smallH;
+        const tCtx = tmp.getContext('2d');
+        tCtx.drawImage(
+          state.capturedCanvas,
+          rx * state.dpr, ry * state.dpr, rw * state.dpr, rh * state.dpr,
+          0, 0, smallW, smallH
+        );
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(tmp, 0, 0, smallW, smallH, rx, ry, rw, rh);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.restore();
+      }
+
+      function drawShape(ctx, s) {
+        const lw = SIZE_MAP[s.size] || 3.5;
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.fillStyle = s.color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (s.type === 'blur') {
+          drawPixelatedBlur(ctx, s.x1, s.y1, s.x2, s.y2);
+        } else if (s.type === 'draw' || s.type === 'highlight') {
+          if (s.type === 'highlight') {
+            ctx.globalAlpha = 0.36;
+            ctx.lineWidth = lw * 4.2;
+          }
+          ctx.beginPath();
+          s.points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.stroke();
+        } else if (s.type === 'line') {
+          ctx.beginPath();
+          ctx.moveTo(s.x1, s.y1);
+          ctx.lineTo(s.x2, s.y2);
+          ctx.stroke();
+        } else if (s.type === 'arrow' || s.type === 'darrow') {
+          const headLen = 10 + lw * 2;
+          ctx.beginPath();
+          ctx.moveTo(s.x1, s.y1);
+          ctx.lineTo(s.x2, s.y2);
+          ctx.stroke();
+          drawArrowHead(ctx, s.x1, s.y1, s.x2, s.y2, headLen);
+          if (s.type === 'darrow') {
+            drawArrowHead(ctx, s.x2, s.y2, s.x1, s.y1, headLen);
+          }
+        } else if (s.type === 'box') {
+          ctx.strokeRect(Math.min(s.x1, s.x2), Math.min(s.y1, s.y2), Math.abs(s.x2 - s.x1), Math.abs(s.y2 - s.y1));
+        } else if (s.type === 'circle') {
+          const cx = (s.x1 + s.x2) / 2;
+          const cy = (s.y1 + s.y2) / 2;
+          const rx = Math.abs(s.x2 - s.x1) / 2;
+          const ry = Math.abs(s.y2 - s.y1) / 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (s.type === 'step') {
+          const r = 11 + lw * 0.9;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = s.color === '#FFFFFF' ? '#111827' : '#FFFFFF';
+          ctx.font = `700 ${Math.round(r * 1.05)}px "IBM Plex Sans", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(s.num), s.x, s.y + 0.5);
+        } else if (s.type === 'text') {
+          const fs = Math.round(13 + lw * 1.4);
+          ctx.font = `600 ${fs}px "IBM Plex Sans", sans-serif`;
+          const tw = ctx.measureText(s.text).width;
+          if (s.textBg) {
+            drawRoundedRect(ctx, s.x - 6, s.y - fs + 1, tw + 12, fs + 8, 4);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.fill();
+          }
+          ctx.fillStyle = s.color;
+          ctx.fillText(s.text, s.x, s.y);
+        }
+
+        ctx.restore();
+      }
+
+      // Global Editor Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (state.mode !== 'editor') return;
+        if (document.activeElement === inlineTextInput) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          edUndoBtn.click();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          edRedoBtn.click();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          edSaveBtn.click();
+          return;
+        }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (state.ed.selectedIndex >= 0) {
+            e.preventDefault();
+            edDeleteBtn.click();
+          }
+          return;
+        }
+
+        const keyMap = {
+          v: 'select', p: 'draw', h: 'highlight', l: 'line',
+          a: 'arrow', d: 'darrow', r: 'box', o: 'circle',
+          t: 'text', n: 'step', b: 'blur'
+        };
+        const mapped = keyMap[e.key.toLowerCase()];
+        if (mapped && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          setEditorTool(mapped);
+        }
+      });
+
+      /* =========================================================================
+         7. COPY BUILD COMMAND & DOWNLOAD FEEDBACK
+      ========================================================================= */
+      const copyBuildBtn = document.getElementById('copyBuildBtn');
+      const buildCode = document.getElementById('buildCode');
+      copyBuildBtn.addEventListener('click', () => {
+        const text = buildCode.textContent;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          copyBuildBtn.textContent = 'Copied';
+          setTimeout(() => { copyBuildBtn.textContent = 'Copy'; }, 1800);
+        } catch (_) {
+          copyBuildBtn.textContent = 'Select & Copy';
+        }
+        document.body.removeChild(ta);
+      });
+
+      const downloadBinaryBtn = document.getElementById('downloadBinaryBtn');
+      const downloadNote = document.getElementById('downloadNote');
+      downloadBinaryBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        downloadNote.textContent = 'Point this link to your GitHub Releases AspectSnap.exe URL.';
+      });
+
+      /* =========================================================================
+         8. INITIALIZATION
+      ========================================================================= */
+      window.addEventListener('resize', () => {
+        if (state.mode === 'viewfinder') {
+          resizeDesktopCanvas();
+        } else {
+          fitEditorZoom();
+        }
+      });
+
+      // Initial render
+      resizeDesktopCanvas();
+      // Center default 3:2 viewfinder nicely
+      state.vf.w = Math.min(540, state.stageW - 60);
+      state.vf.h = Math.round(state.vf.w * (2 / 3));
+      state.vf.x = Math.round((state.stageW - state.vf.w) / 2);
+      state.vf.y = Math.round((state.stageH - state.vf.h) / 2) + 14;
+      clampViewfinder();
+      updateViewfinderDOM();
+    })();
+  </script>
+</body>
+</html>

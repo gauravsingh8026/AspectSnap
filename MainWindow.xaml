@@ -11,103 +11,114 @@
         ShowInTaskbar="True">
 
     <StackPanel Orientation="Vertical" Margin="6">
-        <!-- Primary Floating Control Bar -->
+        <!-- Compact Floating Control Bar -->
         <Border x:Name="ControlBarBorder"
                 Background="#EE161922"
                 BorderBrush="#363D4D"
                 BorderThickness="1"
-                CornerRadius="12"
-                Padding="8,6">
+                CornerRadius="11"
+                Padding="6,5"
+                HorizontalAlignment="Center">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.45" Color="#000000" />
+                <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.45" Color="#000000" />
             </Border.Effect>
 
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <!-- Drag Grip / Brand -->
+                <!-- Compact Drag Grip -->
                 <Border x:Name="DragHandle"
                         Background="#1E222D"
-                        CornerRadius="7"
-                        Padding="8,5"
-                        Margin="0,0,8,0"
+                        CornerRadius="6"
+                        Padding="7,5"
+                        Margin="0,0,5,0"
                         Cursor="SizeAll"
-                        ToolTip="Drag to move the capture frame (or Shift+Drag any frame edge)"
+                        ToolTip="AspectSnap — Drag to move capture frame (or Shift+Drag any border)"
                         MouseLeftButtonDown="DragHandle_MouseLeftButtonDown">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="⠿" Foreground="#7A8499" FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center" />
-                        <TextBlock Text="AspectSnap" Foreground="#F3F4F6" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <TextBlock Text="⠿" Foreground="#9CA3AF" FontSize="13" VerticalAlignment="Center" />
                 </Border>
 
-                <!-- Aspect Ratio Presets -->
+                <!-- Aspect Ratio Presets (Right in Front) -->
                 <StackPanel x:Name="RatioButtonsPanel" Orientation="Horizontal" VerticalAlignment="Center" />
 
-                <!-- Custom Ratio Button -->
-                <ToggleButton x:Name="CustomRatioButton"
+                <!-- Custom Ratio Pill -->
+                <ToggleButton x:Name="CustomRatioToggle"
                               Content="Custom"
                               Style="{StaticResource PillToggleStyle}"
-                              Margin="3,0,0,0"
-                              ToolTip="Set custom aspect ratio or exact pixel size"
-                              Click="CustomRatioButton_Click" />
+                              Padding="7,5"
+                              FontSize="11.5"
+                              Margin="0,0,3,0"
+                              ToolTip="Set custom aspect ratio (W:H)"
+                              Click="CustomRatioToggle_Click" />
 
                 <!-- Swap Width/Height -->
                 <Button x:Name="SwapRatioButton"
                         Content="⇄"
                         Style="{StaticResource PillButtonStyle}"
-                        Margin="4,0,8,0"
-                        Padding="8,5"
+                        Padding="7,5"
+                        Margin="0,0,5,0"
                         ToolTip="Swap width and height ratio (portrait ↔ landscape)"
                         Click="SwapRatioButton_Click" />
 
-                <!-- Divider -->
-                <Rectangle Width="1" Height="22" Fill="#2D3342" Margin="0,0,8,0" />
-
-                <!-- Live Physical Pixel Readout -->
+                <!-- Compact Live Pixel Readout -->
                 <Button x:Name="SizeReadoutButton"
-                        Content="600 × 600 px"
+                        Content="600×600"
                         Style="{StaticResource PillButtonStyle}"
                         Foreground="#93C5FD"
-                        Margin="0,0,8,0"
-                        ToolTip="Current capture resolution (click to set exact pixels)"
+                        Padding="8,5"
+                        Margin="0,0,5,0"
+                        ToolTip="Capture resolution in pixels (click to set exact size)"
                         Click="SizeReadoutButton_Click" />
 
-                <!-- Visual & Frame Toggles -->
+                <Rectangle Width="1" Height="18" Fill="#2D3342" Margin="0,0,5,0" />
+
+                <!-- Compact Icon Toggles -->
                 <ToggleButton x:Name="GridToggleButton"
-                              Content="Grid"
+                              Content="#"
                               Style="{StaticResource PillToggleStyle}"
-                              Margin="0,0,4,0"
-                              ToolTip="Toggle rule-of-thirds composition grid"
+                              Padding="7,5"
+                              Margin="0,0,3,0"
+                              ToolTip="Toggle rule-of-thirds grid"
                               Click="GridToggleButton_Click" />
 
                 <ToggleButton x:Name="DimToggleButton"
-                              Content="Dim"
+                              Content="◐"
                               Style="{StaticResource PillToggleStyle}"
-                              Margin="0,0,4,0"
-                              ToolTip="Dim screen outside the capture box"
+                              Padding="7,5"
+                              Margin="0,0,3,0"
+                              ToolTip="Dim screen outside capture frame"
                               Click="DimToggleButton_Click" />
 
                 <ToggleButton x:Name="LockToggleButton"
-                              Content="Lock"
+                              Content="🔓"
                               Style="{StaticResource PillToggleStyle}"
-                              Margin="0,0,6,0"
-                              ToolTip="Lock frame position and make borders click-through"
+                              Padding="6,5"
+                              Margin="0,0,3,0"
+                              ToolTip="Lock frame position &amp; make borders click-through"
                               Click="LockToggleButton_Click" />
 
-                <!-- Settings -->
+                <ToggleButton x:Name="AutoAnnotateToggleButton"
+                              Content="✎"
+                              Style="{StaticResource PillToggleStyle}"
+                              Padding="7,5"
+                              Margin="0,0,3,0"
+                              ToolTip="Auto-open annotation editor after capture"
+                              Click="AutoAnnotateToggleButton_Click" />
+
                 <ToggleButton x:Name="SettingsToggleButton"
                               Content="⚙"
                               Style="{StaticResource PillToggleStyle}"
-                              Padding="8,5"
-                              Margin="0,0,8,0"
-                              ToolTip="Capture &amp; save settings"
+                              Padding="7,5"
+                              Margin="0,0,6,0"
+                              ToolTip="Capture, folder &amp; hotkey settings"
                               Click="SettingsToggleButton_Click" />
 
                 <!-- Primary Capture CTA -->
                 <Button x:Name="CaptureButton"
                         Style="{StaticResource CaptureButtonStyle}"
+                        Padding="10,5"
                         ToolTip="Capture inside frame (Global hotkey: Ctrl+Alt+A)"
                         Click="CaptureButton_Click">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="📷" Margin="0,0,5,0" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="📷" Margin="0,0,4,0" FontSize="11" VerticalAlignment="Center" />
                         <TextBlock Text="Capture" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
@@ -116,36 +127,46 @@
                 <Button x:Name="CloseButton"
                         Content="✕"
                         Style="{StaticResource PillButtonStyle}"
-                        Margin="8,0,0,0"
-                        Padding="8,5"
+                        Margin="5,0,0,0"
+                        Padding="7,5"
                         ToolTip="Minimize to tray (Ctrl+Alt+H to show/hide)"
                         Click="CloseButton_Click" />
             </StackPanel>
         </Border>
 
-        <!-- Collapsible Size & Custom Ratio Drawer -->
-        <Border x:Name="SizeCustomDrawer"
+        <!-- Collapsible Custom Ratio Drawer -->
+        <Border x:Name="CustomRatioDrawer"
                 Visibility="Collapsed"
                 Background="#F0161922"
                 BorderBrush="#363D4D"
                 BorderThickness="1"
                 CornerRadius="10"
-                Padding="12,9"
+                Padding="10,8"
                 Margin="0,6,0,0"
                 HorizontalAlignment="Center">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Ratio:" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="Custom Ratio:" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBox x:Name="CustomWBox" Width="46" Style="{StaticResource DarkTextBoxStyle}" Text="16" KeyDown="CustomInput_KeyDown" />
                 <TextBlock Text=":" Foreground="#9CA3AF" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" Margin="5,0" />
                 <TextBox x:Name="CustomHBox" Width="46" Style="{StaticResource DarkTextBoxStyle}" Text="10" KeyDown="CustomInput_KeyDown" />
-                <Button Content="Apply Ratio" Style="{StaticResource PillButtonStyle}" Margin="6,0,14,0" Click="ApplyCustomRatio_Click" />
+                <Button Content="Apply" Style="{StaticResource PillButtonStyle}" Margin="6,0,0,0" Click="ApplyCustomRatio_Click" />
+            </StackPanel>
+        </Border>
 
-                <Rectangle Width="1" Height="22" Fill="#2D3342" Margin="0,0,14,0" />
-
-                <TextBlock Text="Target Width (px):" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBox x:Name="TargetWidthBox" Width="64" Style="{StaticResource DarkTextBoxStyle}" Text="1080" KeyDown="TargetWidth_KeyDown" />
-                <Button Content="Set Size" Style="{StaticResource PillButtonStyle}" Margin="6,0,8,0" Click="ApplyTargetWidth_Click" />
-
+        <!-- Collapsible Exact Pixel Size Drawer -->
+        <Border x:Name="SizeDrawer"
+                Visibility="Collapsed"
+                Background="#F0161922"
+                BorderBrush="#363D4D"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="10,8"
+                Margin="0,6,0,0"
+                HorizontalAlignment="Center">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Width (px):" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="TargetWidthBox" Width="62" Style="{StaticResource DarkTextBoxStyle}" Text="1080" KeyDown="TargetWidth_KeyDown" />
+                <Button Content="Set" Style="{StaticResource PillButtonStyle}" Margin="6,0,8,0" Click="ApplyTargetWidth_Click" />
                 <Button Content="720" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" Tag="720" Click="QuickWidthPreset_Click" />
                 <Button Content="1080" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" Tag="1080" Click="QuickWidthPreset_Click" />
                 <Button Content="1200" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" Tag="1200" Click="QuickWidthPreset_Click" />
@@ -170,7 +191,7 @@
                               Foreground="#E5E7EB"
                               FontSize="12"
                               VerticalAlignment="Center"
-                              Margin="0,0,14,0"
+                              Margin="0,0,12,0"
                               Checked="SettingCheck_Changed"
                               Unchecked="SettingCheck_Changed" />
                     <CheckBox x:Name="AutoSaveCheck"
@@ -181,9 +202,18 @@
                               Margin="0,0,12,0"
                               Checked="SettingCheck_Changed"
                               Unchecked="SettingCheck_Changed" />
+                    <CheckBox x:Name="AutoEditorCheck"
+                              Content="Annotate after capture"
+                              Foreground="#E5E7EB"
+                              FontSize="12"
+                              VerticalAlignment="Center"
+                              Checked="SettingCheck_Changed"
+                              Unchecked="SettingCheck_Changed" />
+                </StackPanel>
 
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                     <TextBox x:Name="SaveFolderBox"
-                             Width="240"
+                             Width="260"
                              IsReadOnly="True"
                              Style="{StaticResource DarkTextBoxStyle}"
                              Margin="0,0,6,0" />
@@ -192,23 +222,23 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Capture Hotkey:" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBlock Text="Capture:" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
                     <ComboBox x:Name="CaptureHotkeyComboBox"
-                              Width="118"
+                              Width="110"
                               FontSize="12"
                               VerticalContentAlignment="Center"
-                              Margin="0,0,16,0"
+                              Margin="0,0,14,0"
                               SelectionChanged="HotkeyComboBox_SelectionChanged" />
 
-                    <TextBlock Text="Show/Hide Hotkey:" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBlock Text="Show/Hide:" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
                     <ComboBox x:Name="ToggleHotkeyComboBox"
-                              Width="118"
+                              Width="110"
                               FontSize="12"
                               VerticalContentAlignment="Center"
-                              Margin="0,0,16,0"
+                              Margin="0,0,12,0"
                               SelectionChanged="HotkeyComboBox_SelectionChanged" />
 
-                    <TextBlock Text="Tip: Right-click tray icon to Exit"
+                    <TextBlock Text="Tray icon to Exit"
                                Foreground="#7A8499"
                                FontSize="11"
                                VerticalAlignment="Center" />
@@ -227,15 +257,16 @@
                 Margin="0,6,0,0"
                 HorizontalAlignment="Center">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border BorderBrush="#374151" BorderThickness="1" CornerRadius="4" Width="34" Height="34" Margin="0,0,10,0" ClipToBounds="True">
+                <Border BorderBrush="#374151" BorderThickness="1" CornerRadius="4" Width="32" Height="32" Margin="0,0,9,0" ClipToBounds="True">
                     <Image x:Name="ToastThumbnail" Stretch="UniformToFill" />
                 </Border>
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock x:Name="ToastTitle" Text="Captured 600 × 600 px" Foreground="#F9FAFB" FontWeight="SemiBold" FontSize="12" />
-                    <TextBlock x:Name="ToastSubtitle" Text="Copied to clipboard &amp; saved" Foreground="#6EE7B7" FontSize="11" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock x:Name="ToastTitle" Text="600 × 600 px" Foreground="#F9FAFB" FontWeight="SemiBold" FontSize="12" />
+                    <TextBlock x:Name="ToastSubtitle" Text="Copied &amp; saved" Foreground="#6EE7B7" FontSize="11" />
                 </StackPanel>
-                <Button Content="Save As..." Style="{StaticResource PillButtonStyle}" Margin="0,0,5,0" Click="SaveAsLastCapture_Click" />
-                <Button Content="Open Folder" Style="{StaticResource PillButtonStyle}" Margin="0,0,5,0" Click="OpenFolder_Click" />
+                <Button Content="✎ Annotate" Style="{StaticResource PillButtonStyle}" Background="#1F3A68" BorderBrush="#3B82F6" Margin="0,0,4,0" Click="AnnotateLastCapture_Click" />
+                <Button Content="Save As..." Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" Click="SaveAsLastCapture_Click" />
+                <Button Content="📁" Style="{StaticResource PillButtonStyle}" Padding="7,5" Margin="0,0,4,0" ToolTip="Open captures folder" Click="OpenFolder_Click" />
                 <Button Content="✕" Style="{StaticResource PillButtonStyle}" Padding="6,4" Click="DismissToast_Click" />
             </StackPanel>
         </Border>
